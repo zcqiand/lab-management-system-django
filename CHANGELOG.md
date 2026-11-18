@@ -3,6 +3,13 @@
 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [Unreleased]
+- fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
+  实锤驱动：go POST 500 SQLSTATE 42703 `column tenant_id does not exist`）——2026-11-09
+  人裁 tech_req 与全部 inspection_* 目录表归全局共享（shared schema.ts:44 R6-3），DB 无
+  tenant_id 列，HEAD 写面仍 V012 tenant-scoped。本仓镜像：entities models 摘 tenant_id
+  列（挂注释指明人裁）；views/service 全链摘 tenant 参数与 `tenant_id=tenant` 过滤、
+  `_dto` 摘 tenantId（nextjs 同款）；views 改 `require_login_claims(request)` 保认证。
+  失败集 stash 对照逐行全等 40 条（预存漂移族，零新增红）。
 - fix(tech-req): tech_req PK 扩维收链（账 11，V020 shared 0010_red_surge 镜像）——四处镜像：
   ① entities models 变体列 brand/model/spec/grade/sieve `null=True` → 必填 `db_default=''`
   + `primary_key=True`（PK 3→8 列；managed=False 仅镜像 DB 真形）；② 写面 create 五变体

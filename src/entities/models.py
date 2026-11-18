@@ -367,7 +367,8 @@ class InspectionTechnicalRequirements(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.TextField(db_column="created_at", db_default="")
     updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    # 无 tenant_id（2026-11-09 人裁 tech_req 归全局共享——nextjs R6-3 同语义；
+    # 2026-11-18 账 11 追补摘除，DB 无此列）
 
     class Meta:
         managed = False

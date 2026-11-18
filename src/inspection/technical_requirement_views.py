@@ -1,15 +1,15 @@
 """M06.F06 技术要求域 views + service —— rails TechnicalRequirementService /
-TechnicalRequirementFields 逐条镜像（tenant-scoped，复合主键
+TechnicalRequirementFields 逐条镜像（平台级编目无租户列——2026-11-09 人裁
+tech_req 归全局共享，nextjs R6-3 同语义：认证但不过滤；复合主键
 object × parameter × standard）。
 
-- list：4 过滤（object/parameter/standard/verificationStatus）+ tenant 收口
-  （claim 优先缺省 directory 默认租户）；order (sort_order, object, parameter,
-  standard)；裸数组（无分页信封）
+- list：4 过滤（object/parameter/standard/verificationStatus）；order
+  (sort_order, object, parameter, standard)；裸数组（无分页信封）
 - V020（账 11 收链 2026-11-18，shared 0010_red_surge 镜像）：变体列
   brand/model/spec/grade/sieve NOT NULL DEFAULT ''（'' 哨兵=不限维度）进 8 列 PK；
   三键 API=精确命中变体族 '' 行（spring IdClass 同裁定）；create 五变体
   nil 归一 ''（写 NULL 即 23502 → 500）
-- create：三键任一缺失 400；**create=JPA merge**（同三键+同租户覆盖整行含
+- create：三键任一缺失 400；**create=JPA merge**（同 8 键覆盖整行含
   createdAt——springboot repo.save 镜像，T4 码表 overwrite 裁定同族）；
   枚举缺省 valueType=numeric / comparison=≥ / judgmentMode=manual /
   verificationStatus=draft（`body[k] || default`）；NULLABLE 10 键直透；
@@ -31,7 +31,6 @@ from rest_framework.response import Response
 from authn.errors import BadRequestError, NotFoundError
 from entities.models import InspectionTechnicalRequirements
 from inspection.helpers import (
-    current_tenant_or_default,
     now_iso,
     require_login_claims,
 )
@@ -88,7 +87,6 @@ def _query(request: Request, name: str) -> str | None:
 def _dto(row: InspectionTechnicalRequirements) -> dict[str, Any]:
     result = clean_dto(
         {
-            "tenantId": row.tenant_id,
             "inspectionObjectCode": row.inspection_object_code,
             "inspectionParameterCode": row.inspection_parameter_code,
             "judgmentStandardCode": row.judgment_standard_code,
@@ -125,12 +123,9 @@ def _dto(row: InspectionTechnicalRequirements) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _pk_key(
-    tenant: str, object_code: str, parameter_code: str, standard_code: str
-) -> dict[str, str]:
+def _pk_key(object_code: str, parameter_code: str, standard_code: str) -> dict[str, str]:
     """8 键定位 dict：三键 + 变体族 ''（三键 API=精确命中变体族 '' 行，V020）。"""
     return {
-        "tenant_id": tenant,
         "inspection_object_code": object_code,
         "inspection_parameter_code": parameter_code,
         "judgment_standard_code": standard_code,
@@ -143,10 +138,10 @@ def _pk_key(
 
 
 def _found(
-    tenant: str, object_code: str, parameter_code: str, standard_code: str
+    object_code: str, parameter_code: str, standard_code: str
 ) -> InspectionTechnicalRequirements:
     row = InspectionTechnicalRequirements.objects.filter(
-        **_pk_key(tenant, object_code, parameter_code, standard_code)
+        **_pk_key(object_code, parameter_code, standard_code)
     ).first()
     if row is None:
         raise NotFoundError(
@@ -156,14 +151,13 @@ def _found(
 
 
 def list_items(
-    tenant: str,
     object_code: str | None,
     parameter_code: str | None,
     standard_code: str | None,
     status: str | None,
 ) -> list[dict[str, Any]]:
     rows = list(
-        InspectionTechnicalRequirements.objects.filter(tenant_id=tenant).order_by(
+        InspectionTechnicalRequirements.objects.order_by(
             "sort_order",
             "inspection_object_code",
             "inspection_parameter_code",
@@ -187,7 +181,7 @@ def list_items(
     return [_dto(r) for r in rows]
 
 
-def create(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
+def create(body: dict[str, Any]) -> dict[str, Any]:
     object_code = body.get("inspectionObjectCode")
     parameter_code = body.get("inspectionParameterCode")
     standard_code = body.get("judgmentStandardCode")
@@ -209,7 +203,7 @@ def create(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
     # WHERE 只按首列误伤兄弟行——T9 实锤），改走 queryset.update（WHERE 全键）
     # V020：五变体 nil 归一 '' 进 8 列 PK——merge 键随 body 变体（同 3 键不同
     # brand=不同行，fastapi session.get 8 元组同裁定）；写 NULL 即 23502 → 500
-    key = _pk_key(tenant, object_code, parameter_code, standard_code) | {
+    key = _pk_key(object_code, parameter_code, standard_code) | {
         _camel_to_attr(f): body.get(f) or "" for f in VARIANTS
     }
     if not InspectionTechnicalRequirements.objects.filter(**key).update(**values):
@@ -218,9 +212,9 @@ def create(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
 
 
 def update(
-    tenant: str, object_code: str, parameter_code: str, standard_code: str, body: dict[str, Any]
+    object_code: str, parameter_code: str, standard_code: str, body: dict[str, Any]
 ) -> dict[str, Any]:
-    key = _pk_key(tenant, object_code, parameter_code, standard_code)
+    key = _pk_key(object_code, parameter_code, standard_code)
     values = {
         _camel_to_attr(field): value
         for field in UPDATE_FIELDS
@@ -234,8 +228,8 @@ def update(
     return _dto(InspectionTechnicalRequirements.objects.get(**key))
 
 
-def delete(tenant: str, object_code: str, parameter_code: str, standard_code: str) -> None:
-    key = _pk_key(tenant, object_code, parameter_code, standard_code)
+def delete(object_code: str, parameter_code: str, standard_code: str) -> None:
+    key = _pk_key(object_code, parameter_code, standard_code)
     if not InspectionTechnicalRequirements.objects.filter(**key).delete()[0]:
         raise NotFoundError(
             f"TechnicalRequirement not found: {object_code}/{parameter_code}/{standard_code}"
@@ -250,11 +244,10 @@ def delete(tenant: str, object_code: str, parameter_code: str, standard_code: st
 @api_view(["GET", "POST"])
 @permission_classes([AllowAny])
 def technical_requirements(request: Request) -> Response:
-    tenant = current_tenant_or_default(require_login_claims(request))
+    require_login_claims(request)
     if request.method == "POST":
-        return Response(create(tenant, _body(request)), status=200)
+        return Response(create(_body(request)), status=200)
     items = list_items(
-        tenant,
         _query(request, "inspectionObjectCode"),
         _query(request, "inspectionParameterCode"),
         _query(request, "judgmentStandardCode"),
@@ -271,12 +264,11 @@ def technical_requirement_detail(
     inspection_parameter_code: str,
     judgment_standard_code: str,
 ) -> Response:
-    tenant = current_tenant_or_default(require_login_claims(request))
+    require_login_claims(request)
     if request.method == "GET":
         return Response(
             _dto(
                 _found(
-                    tenant,
                     inspection_object_code,
                     inspection_parameter_code,
                     judgment_standard_code,
@@ -286,12 +278,11 @@ def technical_requirement_detail(
     if request.method == "PUT":
         return Response(
             update(
-                tenant,
                 inspection_object_code,
                 inspection_parameter_code,
                 judgment_standard_code,
                 _body(request),
             )
         )
-    delete(tenant, inspection_object_code, inspection_parameter_code, judgment_standard_code)
+    delete(inspection_object_code, inspection_parameter_code, judgment_standard_code)
     return Response(status=204)
