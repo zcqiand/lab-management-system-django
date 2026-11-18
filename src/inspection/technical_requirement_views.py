@@ -5,10 +5,14 @@ object × parameter × standard）。
 - list：4 过滤（object/parameter/standard/verificationStatus）+ tenant 收口
   （claim 优先缺省 directory 默认租户）；order (sort_order, object, parameter,
   standard)；裸数组（无分页信封）
+- V020（账 11 收链 2026-11-18，shared 0010_red_surge 镜像）：变体列
+  brand/model/spec/grade/sieve NOT NULL DEFAULT ''（'' 哨兵=不限维度）进 8 列 PK；
+  三键 API=精确命中变体族 '' 行（spring IdClass 同裁定）；create 五变体
+  nil 归一 ''（写 NULL 即 23502 → 500）
 - create：三键任一缺失 400；**create=JPA merge**（同三键+同租户覆盖整行含
   createdAt——springboot repo.save 镜像，T4 码表 overwrite 裁定同族）；
   枚举缺省 valueType=numeric / comparison=≥ / judgmentMode=manual /
-  verificationStatus=draft（`body[k] || default`）；NULLABLE 15 键直透；
+  verificationStatus=draft（`body[k] || default`）；NULLABLE 10 键直透；
   sortOrder 默认 0
 - update：全字段跳 None（mapper `!= null` 镜像）；updated_at 恒刷
 - delete miss→404；隔离：他人租户行 miss → 404 境外不可见
@@ -40,7 +44,7 @@ ENUM_DEFAULTS = {
     "verificationStatus": "draft",
 }
 
-# 无缺省、直透 body 的可空列（rails NULLABLE 15 键）
+# 无缺省、直透 body 的可空列（rails NULLABLE 键，V020 后五变体已出列进 VARIANTS）
 NULLABLE = (
     "conditions",
     "minValue",
@@ -51,13 +55,12 @@ NULLABLE = (
     "clause",
     "sourcePage",
     "sourceHash",
-    "brand",
-    "model",
-    "grade",
-    "spec",
-    "sieve",
     "remark",
 )
+
+# V020 变体列：NOT NULL DEFAULT ''（'' 哨兵=不限维度）——create 归一 ''，
+# 读写/delete 全走 8 键（三键 + 变体族 ''）
+VARIANTS = ("brand", "model", "spec", "grade", "sieve")
 
 # mapper applyUpdate 全字段跳 None（含三键外的全部可变列）
 UPDATE_FIELDS = ENUM_DEFAULTS.keys() | NULLABLE | {"sortOrder"}
@@ -122,14 +125,28 @@ def _dto(row: InspectionTechnicalRequirements) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _pk_key(
+    tenant: str, object_code: str, parameter_code: str, standard_code: str
+) -> dict[str, str]:
+    """8 键定位 dict：三键 + 变体族 ''（三键 API=精确命中变体族 '' 行，V020）。"""
+    return {
+        "tenant_id": tenant,
+        "inspection_object_code": object_code,
+        "inspection_parameter_code": parameter_code,
+        "judgment_standard_code": standard_code,
+        "brand": "",
+        "model": "",
+        "spec": "",
+        "grade": "",
+        "sieve": "",
+    }
+
+
 def _found(
     tenant: str, object_code: str, parameter_code: str, standard_code: str
 ) -> InspectionTechnicalRequirements:
     row = InspectionTechnicalRequirements.objects.filter(
-        tenant_id=tenant,
-        inspection_object_code=object_code,
-        inspection_parameter_code=parameter_code,
-        judgment_standard_code=standard_code,
+        **_pk_key(tenant, object_code, parameter_code, standard_code)
     ).first()
     if row is None:
         raise NotFoundError(
@@ -151,6 +168,12 @@ def list_items(
             "inspection_object_code",
             "inspection_parameter_code",
             "judgment_standard_code",
+            # V020：变体族稳定序（'' 空行排前，spring ThenBy 镜像）
+            "brand",
+            "model",
+            "spec",
+            "grade",
+            "sieve",
         )
     )
     if object_code:
@@ -184,11 +207,10 @@ def create(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
     # JPA merge 镜像：同三键+同租户覆盖整行（含 createdAt）。复合 PK 表禁
     # row.save()（Django legacy 多 primary_key=True 只认首列作 Meta.pk，UPDATE
     # WHERE 只按首列误伤兄弟行——T9 实锤），改走 queryset.update（WHERE 全键）
-    key = {
-        "tenant_id": tenant,
-        "inspection_object_code": object_code,
-        "inspection_parameter_code": parameter_code,
-        "judgment_standard_code": standard_code,
+    # V020：五变体 nil 归一 '' 进 8 列 PK——merge 键随 body 变体（同 3 键不同
+    # brand=不同行，fastapi session.get 8 元组同裁定）；写 NULL 即 23502 → 500
+    key = _pk_key(tenant, object_code, parameter_code, standard_code) | {
+        _camel_to_attr(f): body.get(f) or "" for f in VARIANTS
     }
     if not InspectionTechnicalRequirements.objects.filter(**key).update(**values):
         InspectionTechnicalRequirements.objects.create(**key, **values)
@@ -198,12 +220,7 @@ def create(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
 def update(
     tenant: str, object_code: str, parameter_code: str, standard_code: str, body: dict[str, Any]
 ) -> dict[str, Any]:
-    key = {
-        "tenant_id": tenant,
-        "inspection_object_code": object_code,
-        "inspection_parameter_code": parameter_code,
-        "judgment_standard_code": standard_code,
-    }
+    key = _pk_key(tenant, object_code, parameter_code, standard_code)
     values = {
         _camel_to_attr(field): value
         for field in UPDATE_FIELDS
@@ -218,12 +235,7 @@ def update(
 
 
 def delete(tenant: str, object_code: str, parameter_code: str, standard_code: str) -> None:
-    key = {
-        "tenant_id": tenant,
-        "inspection_object_code": object_code,
-        "inspection_parameter_code": parameter_code,
-        "judgment_standard_code": standard_code,
-    }
+    key = _pk_key(tenant, object_code, parameter_code, standard_code)
     if not InspectionTechnicalRequirements.objects.filter(**key).delete()[0]:
         raise NotFoundError(
             f"TechnicalRequirement not found: {object_code}/{parameter_code}/{standard_code}"
