@@ -142,35 +142,60 @@ def test_rn_junctions_link_unlink_list() -> None:
     c = client()
     rn = c.post("/api/report-names", rn_payload(), format="json").json()
     code = rn["code"]
+    # 自备 object 父行（junction object 侧带 DB FK；禁依赖库外残留行——CI 全新种子
+    # 库无 OBJ-PG-T 曾致 FK 违例折 400 假红，tag run 48460984961 实锤）
+    obj, spc = f"OBJ-{TOKEN}", f"SP-{TOKEN}"
+    assert (
+        c.post(
+            "/api/inspection/specialties",
+            {"code": spc, "officialNo": "OF-T8", "name": f"{TOKEN} 专项"},
+            format="json",
+        ).status_code
+        == 200
+    )
+    assert (
+        c.post(
+            "/api/inspection/objects",
+            {
+                "code": obj,
+                "inspectionSpecialtyCode": spc,
+                "sourceProjectNo": "PJ-T8",
+                "sourceProjectName": f"{TOKEN} 工程项目",
+                "name": f"{TOKEN} 项目",
+            },
+            format="json",
+        ).status_code
+        == 200
+    )
     # object↔report-name：link → list → re-link 覆盖 remark → unlink 幂等
     assert (
         c.post(
             "/api/report-names/links/object",
-            {"inspectionObjectCode": "OBJ-PG-T", "reportNameCode": code, "remark": "r1"},
+            {"inspectionObjectCode": obj, "reportNameCode": code, "remark": "r1"},
             format="json",
         ).status_code
         == 204
     )
     page = c.get(
         "/api/report-names/links/object",
-        {"inspectionObjectCode": "OBJ-PG-T", "reportNameCode": code},
+        {"inspectionObjectCode": obj, "reportNameCode": code},
     ).json()
     assert page["page"] == 1 and page["pageSize"] == 1
     assert page["items"][0]["remark"] == "r1"
     c.post(
         "/api/report-names/links/object",
-        {"inspectionObjectCode": "OBJ-PG-T", "reportNameCode": code},
+        {"inspectionObjectCode": obj, "reportNameCode": code},
         format="json",
     )
     page = c.get(
         "/api/report-names/links/object",
-        {"inspectionObjectCode": "OBJ-PG-T", "reportNameCode": code},
+        {"inspectionObjectCode": obj, "reportNameCode": code},
     ).json()
     assert "remark" not in page["items"][0]  # merge 覆盖 None → NON_NULL 剔键
     assert (
         c.delete(
             "/api/report-names/links/object",
-            {"inspectionObjectCode": "OBJ-PG-T", "reportNameCode": code},
+            {"inspectionObjectCode": obj, "reportNameCode": code},
             format="json",
         ).status_code
         == 204

@@ -52,6 +52,11 @@
     pyproject/Dockerfile 补了、CI 显式 pip install 清单漏了=同一坑第三处 面）；
     冒烟探针 grep `'"status":"ok"'` → `'"status": *"ok"'`（django /health 回带空格
     JSON，紧凑形状永不命中=60s 超时假红，saas-django run 48460335460 同批实锤）；
+  - 三修（tag run 48460984961 实付）：test_report_names junction 测试禁依赖库外残留
+    行——OBJ-PG-T 父对象只在本地 lab_test 残留、CI 全新种子库没有 → junction create
+    FK 违例被信封 IntegrityError→400 处理器折 400 假红（本地绿 CI 独红指纹）；
+    测试改自备 specialty+object 父行（test_technical_requirements make_parents
+    同款自足式）；
     .gitignore 补 .env.production；tag `v0.1.0-20261210` 首航。
 
 - fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
