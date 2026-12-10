@@ -8,9 +8,12 @@ dependencies = [
     "djangorestframework>=3.15",
     "dj-database-url>=2.1",
     "PyJWT==2.15.0",
-    # psycopg2/PyJWT 显式进主依赖（fastapi 仓 2026-10-02 同族事故前置修；saas-django
-    # CI run 48453022714 实锤）：本地靠全局 anaconda 掩盖，CI/容器 fresh 环境即炸
+    # psycopg2/PyJWT/httpx/pydantic 显式进主依赖（fastapi 仓 2026-10-02 同族事故
+    # 前置修；saas-django CI run 48453022714 / lab-django master run 48459758098
+    # 实锤）：本地靠全局 anaconda 掩盖，CI/容器 fresh 环境即炸
     "psycopg2-binary>=2.9",
+    "httpx>=0.28",
+    "pydantic>=2.12",
 ]
 
 [project.optional-dependencies]

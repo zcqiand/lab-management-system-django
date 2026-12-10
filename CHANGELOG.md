@@ -46,8 +46,9 @@
     （host=container），`https://lab-django.xiangru.uk`
   - saas OAuth prod 值：LAB_SAAS_BASE_URL 指 saas-kotlin 全量 IdP（saas-django
     尚无 IdP 面——REQ-2026-028 仅 tenants 切片——同栈匹配暂不可用；IdP 面落位后翻回）
-  - pyproject 补 PyJWT==2.15.0 / psycopg2-binary>=2.9 主依赖声明；.gitignore 补
-    .env.production；tag `v0.1.0-20261210` 首航。
+  - pyproject/Dockerfile 补 PyJWT==2.15.0 / psycopg2-binary / httpx / pydantic 主依赖
+    声明（本地 anaconda 掩盖、CI fresh 环境即炸——saas-django run 48453022714 同族）；
+    .gitignore 补 .env.production；tag `v0.1.0-20261210` 首航。
 
 - fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
   实锤驱动：go POST 500 SQLSTATE 42703 `column tenant_id does not exist`）——2026-11-09
