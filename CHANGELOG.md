@@ -3,6 +3,52 @@
 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [Unreleased]
+- fix(inspection): 字典/参数面正典收口对齐 lab-go（V018/R6-1/R6-2 + 2026-11-09 六裁定 +
+  0013 摘列 + 0016 tr 9 列 PK，2026-12-10 切换器七栈同步批随批）——L4 21 红全数收口：
+  - objects：inspectionSpecialtyCode 直挂列退役——DTO 改 junction pluck（首行升序，
+    无挂链 → ""），list specialty 过滤走 junction，create 不落列仍必填校验；
+    detail 无 GET 面（go 正典）
+  - calculation-methods：create 撞三键 400 禁 merge（V018）+ testingStandardCode 必填
+    400（R6-2）；GET/PUT 2 键路径=族内 testing_standard_code ASC 首行（R6-1）；
+    DELETE 删 obj+param 整族族空才 404；reportNameCode/specimenCount 摘列；
+    update 改 queryset.update 全 PK WHERE + 内存回填（禁 refresh_from_db——
+    Meta.pk=首列 get(pk) 拉回全族 MultipleObjectsReturned）
+  - param-interfaces：componentPath/isOfficial/sortOrder 摘列，DTO 增 version=1
+    （服务端管理）+ config（ADR-0056 非 dict 400）；list order code asc；links 4 键
+    契约（param+iface 定位 + reportName/inspectionStandard 可空作用域，
+    pil_scope_unique）
+  - tech-req：全局共享无租户面（2026-11-09 人裁）；0016 conditions 升第 4 PK 键入
+    六变体族（9 列 PK）——三键 API=族行（六变体全 ''），merge 命中判定=族行
+    （go CreateTechReq 同款），PUT 族键不可 patch
+  - catalog 4 表：全局共享摘 tenantId（六裁定）
+  - parameters：0013 摘列 rawName/canonicalName/methodText/aliases，DTO=
+    code/name/unit/sourceType/sortOrder/timestamps
+  - samples：**真缺陷修复**——create 校验 sampleCode 必填但漏写列（Django NOT NULL
+    text 列静默填 ''），idx_samples_tenant_code 唯一索引上线后第二次 '' 插入撞唯一键
+    实锤；create 补写 sample_code
+  - scaffold-models.py 生成器：PK 子查询补 table_schema/table_name 关联（跨表同名列
+    PK 泄漏修复）+ 无 PK 约束表逻辑 pk 回退（inspection_param_interface_links，
+    RN-103 人批形状）+ numeric DecimalField 映射 + Now() db_default；
+    test_schema_parity 无 PK 表跳 pk 断言、默认值断言对齐
+- feat(deploy): **prod 进 deploy 链**（2026-12-10 切换器七栈同步批 lab-django 槽收口；
+  人裁「全链进 deploy 链」）。CORS/health 面（FamilyCorsMiddleware + GET /health +
+  四例 TDD）此前已收官，本批补 deploy 五件套：
+  - Dockerfile（python:3.11-slim + gunicorn==23.0.0 显式装依赖 + PYTHONPATH=/app/src
+    ——src/ 多顶层包 setuptools src-layout 收不进，禁 `pip install .`）；PyJWT /
+    psycopg2-binary 显式入列（src/authn/jwt.py 真实消费 + django-stubs 插件真实
+    import settings，此前靠全局 anaconda 掩盖——saas-django CI run 48453022714
+    同族实锤前置修）
+  - ci.yml（test job=ephemeral PG lab_p2_test + lab-shared 兄弟仓 migrate/seed
+    真库链 + L1-L4 + 镜像冒烟含 /api/contracts CORS 预检探针；deploy job=kotlin
+    同形 tag push）
+  - deploy/lab-management-system-django.sh（django.env 十八键自举 + upsert 密钥类 +
+    origin 级 CORS 无损追加）+ deploy/nginx-vps.conf.example。端口 X17=5213
+    （host=container），`https://lab-django.xiangru.uk`
+  - saas OAuth prod 值：LAB_SAAS_BASE_URL 指 saas-kotlin 全量 IdP（saas-django
+    尚无 IdP 面——REQ-2026-028 仅 tenants 切片——同栈匹配暂不可用；IdP 面落位后翻回）
+  - pyproject 补 PyJWT==2.15.0 / psycopg2-binary>=2.9 主依赖声明；.gitignore 补
+    .env.production；tag `v0.1.0-20261210` 首航。
+
 - fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
   实锤驱动：go POST 500 SQLSTATE 42703 `column tenant_id does not exist`）——2026-11-09
   人裁 tech_req 与全部 inspection_* 目录表归全局共享（shared schema.ts:44 R6-3），DB 无

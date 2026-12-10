@@ -79,6 +79,41 @@ class BackendId(StrEnum):
     aspnetcore = 'aspnetcore'
 
 
+class Code(StrEnum):
+    FORMULA_PARSE_ERROR = 'FORMULA_PARSE_ERROR'
+    CONTEXT_KEY_MISSING = 'CONTEXT_KEY_MISSING'
+    DIVIDE_BY_ZERO = 'DIVIDE_BY_ZERO'
+    NEGATIVE_RESULT = 'NEGATIVE_RESULT'
+
+
+class CalcError(BaseModel):
+    code: Code
+    position: int | None = Field(None, description='语法错位置（FORMULA_PARSE_ERROR 专用）')
+    message: str
+    group: int | None = Field(None, description='试件组序（逐组错误专用）')
+
+
+class CalcEvaluationResult(BaseModel):
+    strengths: list[float] = Field(..., description='逐组结果；无效组 = null（非 0，不兜 0）')
+    mean: float = Field(..., description='有效组全精度均值；无有效组 = null（引擎不修约，展示口径归调用侧）')
+    errors: list[CalcError]
+    verdict: str = Field(
+        ...,
+        description='"合格" | "不合格" | ""（mean null / techReq 缺失 / comparison 不命中 → ""）',
+    )
+
+
+class CalcSampleContext(BaseModel):
+    """
+    样品属性上下文（techReq 过滤维度；键缺失/空=该维度不过滤）
+    """
+
+    brand: str | None = None
+    grade: str | None = None
+    spec: str | None = None
+    model: str | None = None
+
+
 class CalculationAlgorithmType(StrEnum):
     simple_avg = 'simple_avg'
     compressive_strength = 'compressive_strength'
@@ -93,9 +128,7 @@ class CalculationMethod(BaseModel):
     inspectionObjectCode: str
     inspectionParameterCode: str
     testingStandardCode: str | None = None
-    reportNameCode: str | None = None
     algorithmType: CalculationAlgorithmType
-    specimenCount: int
     formula: str | None = None
     conditions: str | None = None
     roundingRule: str | None = None
@@ -114,9 +147,7 @@ class CreateCalculationMethodRequest(BaseModel):
     inspectionObjectCode: str
     inspectionParameterCode: str
     testingStandardCode: str | None = None
-    reportNameCode: str | None = None
     algorithmType: CalculationAlgorithmType | None = None
-    specimenCount: int | None = None
     formula: str | None = None
     conditions: str | None = None
     roundingRule: str | None = None
@@ -164,6 +195,16 @@ class CreateInspectionObjectRequest(BaseModel):
     sortOrder: int | None = None
 
 
+class CreateInspectionReportNameRequest(BaseModel):
+    code: str
+    name: str
+    fullName: str | None = None
+    templatePath: str | None = None
+    summaryName: str | None = None
+    description: str | None = None
+    sortOrder: int | None = None
+
+
 class CreateInspectionSpecialtyRequest(BaseModel):
     code: str
     officialNo: str
@@ -176,44 +217,17 @@ class CreateInspectionSpecialtyRequest(BaseModel):
 class CreateParamInterfaceRequest(BaseModel):
     code: str
     name: str | None = None
-    componentPath: str
     description: str | None = None
-    isOfficial: bool | None = None
-    sortOrder: int | None = None
+    version: int | None = None
     config: dict[str, Any] | None = None
 
 
-class CreateSampleReceiptRequest(BaseModel):
-    contractId: str
-    commissionCode: str
-    commissionDate: str
-    commissionRegisterCode: str | None = None
-    commissionRegisterDate: str | None = None
-    categoryCode: str
-    projectName: str | None = None
-    clientUnit: str | None = None
-    buildingUnit: str | None = None
-    supervisorUnit: str | None = None
-    constructionUnit: str | None = None
-    witnessUnit: str | None = None
-    samplingLocation: str | None = None
-    witness: str | None = None
-    witnessPhone: str | None = None
-    inspector: str | None = None
-    inspectorPhone: str | None = None
-    receivedBy: str
-    sampleSource: str
-    testCategory: str
-    testEnvironment: str | None = None
-    mainEquipment: str | None = None
-    testOperator: str | None = None
-    testStartDate: str | None = None
-    testEndDate: str | None = None
-    originalRecordNo: str | None = None
-    remark: str | None = None
-    judgmentBasis: list[str] | None = None
-    testingBasis: list[str] | None = None
-    testParameters: list[str] | None = None
+class CreateReportNameInterfaceRequest(BaseModel):
+    code: str
+    name: str | None = None
+    description: str | None = None
+    version: int | None = None
+    config: dict[str, Any] | None = None
 
 
 class CreateSampleRequest(BaseModel):
@@ -232,8 +246,6 @@ class CreateSampleRequest(BaseModel):
     supplyUnit: str | None = None
     arrivalDate: str | None = None
     samplingDate: str | None = None
-    curingCondition: str | None = None
-    age: str | None = None
     ext: dict[str, str] | None = None
     remark: str | None = None
 
@@ -242,7 +254,7 @@ class CreateTestRecordRequest(BaseModel):
     sampleId: str
     parameterCode: str
     standardCode: str | None = None
-    requirementCode: str | None = None
+    ext: dict[str, Any] | None = None
     requirement: str
     result: str
     verdict: str | None = None
@@ -280,18 +292,6 @@ class ErrorResponse(BaseModel):
     code: str = Field(..., examples=['BAD_REQUEST'])
     message: str
     details: dict[str, Any] | None = None
-
-
-class ExtFieldDefSource(StrEnum):
-    sample = 'sample'
-    receipt = 'receipt'
-
-
-class ExtFieldDefType(StrEnum):
-    text = 'text'
-    number = 'number'
-    date = 'date'
-    select = 'select'
 
 
 class FlowAction(StrEnum):
@@ -368,6 +368,18 @@ class InspectionObject(BaseModel):
 class InspectionParameterSourceType(StrEnum):
     official = 'official'
     custom = 'custom'
+
+
+class InspectionReportName(BaseModel):
+    code: str
+    name: str
+    fullName: str | None = None
+    templatePath: str | None = None
+    summaryName: str | None = None
+    description: str | None = None
+    sortOrder: int
+    createdAt: str
+    updatedAt: str
 
 
 class InspectionSpec(BaseModel):
@@ -453,11 +465,11 @@ class ObjectStandardLink(BaseModel):
 class ParamInterface(BaseModel):
     code: str
     name: str | None = None
-    componentPath: str
     description: str | None = None
-    isOfficial: bool | None = None
-    sortOrder: int
-    config: dict[str, Any] | None = None
+    version: int = Field(..., description='表单结构版本，结构迭代升级用，服务端管理，缺省 1。')
+    config: dict[str, Any] | None = Field(
+        None, description='表单结构定义（Schema）：{ title?, fields[], computed?, params? }。'
+    )
     createdAt: str
     updatedAt: str
 
@@ -466,11 +478,100 @@ class ParamInterfaceLink(BaseModel):
     inspectionParameterCode: str
     paramInterfaceCode: str
     reportNameCode: str | None = None
-    config: dict[str, Any] | None = None
+    inspectionStandardCode: str | None = Field(
+        None, description='绑定的检测依据 code，可空=不限依据。'
+    )
 
 
 class PermissionSet(BaseModel):
     permissions: list[str]
+
+
+class Code1(StrEnum):
+    FIELD_SCHEMA_MISMATCH = 'FIELD_SCHEMA_MISMATCH'
+
+
+class PrintFieldSchemaMismatchError(BaseModel):
+    """
+    字段键对账失败（缺键/多键对称差；400 锁形，附缺失键清单）。
+    """
+
+    code: Code1
+    message: str
+    missingKeys: list[str] = Field(..., description='缺失键全量清单（fail-fast 先于渲染给全量对账）')
+
+
+class Code2(StrEnum):
+    FORBIDDEN = 'FORBIDDEN'
+
+
+class PrintForbiddenError(BaseModel):
+    """
+    token 有效但缺 tenant_id claim（requireTenant 短路；403 锁形）。
+    """
+
+    code: Code2
+    message: str
+
+
+class PrintRenderRequest(BaseModel):
+    """
+    render 请求体（A 案：fields 是不透明 map，键对账归服务端 400 对称差 fail-fast）。
+    """
+
+    templateCode: str = Field(
+        ..., description='模板码（= 模板 PDF 文件名词干，如 "105"；未知 → 404 TEMPLATE_NOT_FOUND）'
+    )
+    fields: dict[str, str | float | list[str | float]] = Field(
+        ...,
+        description='字段键值表：值 = string | number | (string|number)[]（值类型 A 案；boolean/null/object → 400）',
+    )
+
+
+class PrintTemplateManifestItem(BaseModel):
+    """
+    模板清单单条（manifest 四字段；version ≥1）。
+    """
+
+    code: str = Field(..., description='模板码（渲染面唯一键）')
+    fileName: str = Field(..., description='模板 PDF 文件名（RN templatePath 反查键）')
+    name: str = Field(..., description='模板显示名')
+    version: int = Field(..., description='模板版本（manifest 声明，≥1）')
+
+
+class Code3(StrEnum):
+    TEMPLATE_NOT_FOUND = 'TEMPLATE_NOT_FOUND'
+
+
+class PrintTemplateNotFoundError(BaseModel):
+    """
+    未知模板码（render/schema 共用；404 锁形）。
+    """
+
+    code: Code3
+    message: str
+
+
+class PrintTemplateSchema(BaseModel):
+    """
+    模板字段键面（schema 端点响应；fieldKeys 启动期从 PDF AcroForm text 域派生，升序）。
+    """
+
+    code: str
+    fieldKeys: list[str]
+
+
+class Code4(StrEnum):
+    UNAUTHORIZED = 'UNAUTHORIZED'
+
+
+class PrintUnauthorizedError(BaseModel):
+    """
+    Bearer 缺失/无效/不可解析（resource server entry point；401 锁形）。
+    """
+
+    code: Code4
+    message: str
 
 
 class QualificationLevel(StrEnum):
@@ -486,6 +587,23 @@ class ReceiptResult(StrEnum):
 
 class RefreshTokenRequest(BaseModel):
     refreshToken: str
+
+
+class ReportNameInterface(BaseModel):
+    code: str
+    name: str | None = None
+    description: str | None = None
+    version: int = Field(..., description='表单结构版本，结构迭代升级用，服务端管理，缺省 1。')
+    config: dict[str, Any] | None = Field(
+        None, description='表单结构定义（Schema）：{ title?, fields[], computed?, params? }。'
+    )
+    createdAt: str
+    updatedAt: str
+
+
+class ReportNameInterfaceLink(BaseModel):
+    reportNameCode: str
+    reportNameInterfaceCode: str
 
 
 class ReportNameParameterLink(BaseModel):
@@ -529,6 +647,12 @@ class RequirementVerificationStatus(StrEnum):
     rejected = 'rejected'
 
 
+class RetestMode(StrEnum):
+    none = 'none'
+    double = 'double'
+    original = 'original'
+
+
 class Sample(BaseModel):
     id: str
     tenantId: str
@@ -547,8 +671,6 @@ class Sample(BaseModel):
     supplyUnit: str | None = None
     arrivalDate: str | None = None
     samplingDate: str | None = None
-    curingCondition: str | None = None
-    age: str | None = None
     ext: dict[str, str]
     remark: str | None = None
     createdAt: str
@@ -594,7 +716,6 @@ class SwitchTenantRequest(BaseModel):
 
 
 class TechnicalRequirement(BaseModel):
-    tenantId: str
     inspectionObjectCode: str
     inspectionParameterCode: str
     judgmentStandardCode: str
@@ -628,7 +749,9 @@ class TestRecord(BaseModel):
     sampleId: str
     parameterCode: str
     standardCode: str | None = None
-    requirementCode: str | None = None
+    ext: dict[str, Any] = Field(
+        ..., description='动态表单采集数据（key-value 原值 + 计算产物快照），缺省 {}。'
+    )
     requirement: str
     result: str
     verdict: str | None = None
@@ -687,9 +810,7 @@ class TokenStorageKeys(BaseModel):
 
 class UpdateCalculationMethodRequest(BaseModel):
     testingStandardCode: str | None = None
-    reportNameCode: str | None = None
     algorithmType: CalculationAlgorithmType | None = None
-    specimenCount: int | None = None
     formula: str | None = None
     conditions: str | None = None
     roundingRule: str | None = None
@@ -737,12 +858,17 @@ class UpdateInspectionObjectRequest(BaseModel):
 
 class UpdateInspectionParameterRequest(BaseModel):
     name: str | None = None
-    rawName: str | None = None
-    canonicalName: str | None = None
-    methodText: str | None = None
-    aliases: list[str] | None = None
     unit: str | None = None
     sourceType: InspectionParameterSourceType | None = None
+    sortOrder: int | None = None
+
+
+class UpdateInspectionReportNameRequest(BaseModel):
+    name: str | None = None
+    fullName: str | None = None
+    templatePath: str | None = None
+    summaryName: str | None = None
+    description: str | None = None
     sortOrder: int | None = None
 
 
@@ -765,10 +891,15 @@ class UpdateInspectionStandardRequest(BaseModel):
 
 class UpdateParamInterfaceRequest(BaseModel):
     name: str | None = None
-    componentPath: str | None = None
     description: str | None = None
-    isOfficial: bool | None = None
-    sortOrder: int | None = None
+    version: int | None = None
+    config: dict[str, Any] | None = None
+
+
+class UpdateReportNameInterfaceRequest(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    version: int | None = None
     config: dict[str, Any] | None = None
 
 
@@ -803,6 +934,7 @@ class UpdateSampleReceiptRequest(BaseModel):
     testStartDate: str | None = None
     testEndDate: str | None = None
     originalRecordNo: str | None = None
+    retestMode: RetestMode | None = None
     remark: str | None = None
     judgmentBasis: list[str] | None = None
     testingBasis: list[str] | None = None
@@ -825,8 +957,6 @@ class UpdateSampleRequest(BaseModel):
     supplyUnit: str | None = None
     arrivalDate: str | None = None
     samplingDate: str | None = None
-    curingCondition: str | None = None
-    age: str | None = None
     ext: dict[str, str] | None = None
     remark: str | None = None
 
@@ -858,7 +988,7 @@ class UpdateTestRecordRequest(BaseModel):
     sampleId: str | None = None
     parameterCode: str | None = None
     standardCode: str | None = None
-    requirementCode: str | None = None
+    ext: dict[str, Any] | None = None
     requirement: str | None = None
     result: str | None = None
     verdict: str | None = None
@@ -914,6 +1044,24 @@ class BackendRegistry(BaseModel):
     available: list[BackendConfig] = Field(..., description='可切换列表(通常包含全部 4 个槽位)')
 
 
+class CalcEvaluateRequest(BaseModel):
+    parameterCode: str = Field(
+        ..., description='检测参数码（calc_methods.inspection_parameter_code，服务端选行键之一）'
+    )
+    judgmentStandardCode: str = Field(
+        ...,
+        description='判定依据标准码（tech_req.judgment_standard_code 选行键；2026-11-25 人裁：判定依据必填，缺省 400）',
+    )
+    testingStandardCode: str | None = Field(
+        None,
+        description='检测依据标准码（calc_methods.testing_standard_code 选行键；2026-11-25 人裁：可空——空时服务端按参数选行，obj 升序首个）',
+    )
+    contexts: list[dict[str, float]] = Field(..., description='每组试件一个上下文（实测值键值集）')
+    sample: CalcSampleContext | None = Field(
+        None, description='样品属性上下文（裁定 3：techReq 行属性过滤）；缺省=零过滤'
+    )
+
+
 class Contract(BaseModel):
     id: str
     tenantId: str
@@ -941,10 +1089,6 @@ class Contract(BaseModel):
 class CreateInspectionParameterRequest(BaseModel):
     code: str
     name: str
-    rawName: str
-    canonicalName: str
-    methodText: str | None = None
-    aliases: list[str] | None = None
     unit: str | None = None
     sourceType: InspectionParameterSourceType | None = None
     sortOrder: int | None = None
@@ -958,6 +1102,40 @@ class CreateInspectionStandardRequest(BaseModel):
     sourceDocumentId: str | None = None
     sourceHash: str | None = None
     sortOrder: int | None = None
+
+
+class CreateSampleReceiptRequest(BaseModel):
+    contractId: str
+    commissionCode: str
+    commissionDate: str
+    commissionRegisterCode: str | None = None
+    commissionRegisterDate: str | None = None
+    categoryCode: str
+    projectName: str | None = None
+    clientUnit: str | None = None
+    buildingUnit: str | None = None
+    supervisorUnit: str | None = None
+    constructionUnit: str | None = None
+    witnessUnit: str | None = None
+    samplingLocation: str | None = None
+    witness: str | None = None
+    witnessPhone: str | None = None
+    inspector: str | None = None
+    inspectorPhone: str | None = None
+    receivedBy: str
+    sampleSource: str
+    testCategory: str
+    testEnvironment: str | None = None
+    mainEquipment: str | None = None
+    testOperator: str | None = None
+    testStartDate: str | None = None
+    testEndDate: str | None = None
+    originalRecordNo: str | None = None
+    retestMode: RetestMode | None = None
+    remark: str | None = None
+    judgmentBasis: list[str] | None = None
+    testingBasis: list[str] | None = None
+    testParameters: list[str] | None = None
 
 
 class CreateTechnicalRequirementRequest(BaseModel):
@@ -1010,16 +1188,6 @@ class DashboardStats(BaseModel):
     funnelByStage: FunnelByStage
 
 
-class ExtFieldDef(BaseModel):
-    key: str
-    label: str
-    type: ExtFieldDefType
-    required: bool | None = None
-    options: list[str] | None = None
-    tag: str | None = None
-    source: ExtFieldDefSource | None = None
-
-
 class FlowActionResult(BaseModel):
     id: str
     ok: bool
@@ -1039,25 +1207,8 @@ class FlowHistoryEntry(BaseModel):
 class InspectionParameter(BaseModel):
     code: str
     name: str
-    rawName: str
-    canonicalName: str
-    methodText: str | None = None
-    aliases: list[str]
     unit: str | None = None
     sourceType: InspectionParameterSourceType
-    sortOrder: int
-    createdAt: str
-    updatedAt: str
-
-
-class InspectionReportName(BaseModel):
-    code: str
-    name: str
-    fullName: str | None = None
-    templatePath: str | None = None
-    summaryName: str | None = None
-    extFields: list[ExtFieldDef] | None = None
-    description: str | None = None
     sortOrder: int
     createdAt: str
     updatedAt: str
@@ -1119,6 +1270,7 @@ class SampleReceipt(BaseModel):
     testStartDate: str | None = None
     testEndDate: str | None = None
     originalRecordNo: str | None = None
+    retestMode: RetestMode | None = None
     remark: str | None = None
     judgmentBasis: list[str] | None = None
     testingBasis: list[str] | None = None
@@ -1138,16 +1290,6 @@ class SampleReceipt(BaseModel):
     updatedAt: str
 
 
-class UpdateInspectionReportNameRequest(BaseModel):
-    name: str | None = None
-    fullName: str | None = None
-    templatePath: str | None = None
-    summaryName: str | None = None
-    extFields: list[ExtFieldDef] | None = None
-    description: str | None = None
-    sortOrder: int | None = None
-
-
 class AuthState(
     RootModel[
         AuthStateIdle
@@ -1161,17 +1303,6 @@ class AuthState(
         description='auth 状态机 4 态。Vue: pinia store / React: Context;两侧实现可同构',
         discriminator='kind',
     )
-
-
-class CreateInspectionReportNameRequest(BaseModel):
-    code: str
-    name: str
-    fullName: str | None = None
-    templatePath: str | None = None
-    summaryName: str | None = None
-    extFields: list[ExtFieldDef] | None = None
-    description: str | None = None
-    sortOrder: int | None = None
 
 
 class AuthContext(BaseModel):

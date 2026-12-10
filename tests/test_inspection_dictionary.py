@@ -209,7 +209,17 @@ def test_object_list_filters_and_page_echo() -> None:
             ).status_code
             == 200
         )
-    # 专项过滤
+        # 2026-11-09 六裁定 #5：objects 直挂列退役——specialty 关系走 junction
+        # （值过滤与 DTO pluck 均以 junction 为唯一真源）
+        assert (
+            c.post(
+                "/api/inspection/links/specialty-object",
+                {"inspectionSpecialtyCode": sp, "inspectionObjectCode": code},
+                format="json",
+            ).status_code
+            == 204
+        )
+    # 专项过滤（junction 值匹配）
     resp = c.get("/api/inspection/objects", {"inspectionSpecialtyCode": sp})
     assert [i["code"] for i in resp.json()["items"]] == [obj_a, obj_b]
     # keyword 命中 name
@@ -271,6 +281,18 @@ def test_object_create_defaults_and_update_delete() -> None:
     assert body["isOfficial"] is True
     assert body["enabled"] is True
     assert body["sortOrder"] == 0
+    # 2026-11-09 六裁定 #5：直挂列退役——create 只校验必填不落列（go 同款），
+    # DTO 的 inspectionSpecialtyCode 由 junction pluck 出，无挂链 → ""（键仍在）
+    assert body["inspectionSpecialtyCode"] == ""
+    assert (
+        c.post(
+            "/api/inspection/links/specialty-object",
+            {"inspectionSpecialtyCode": sp, "inspectionObjectCode": code},
+            format="json",
+        ).status_code
+        == 204
+    )
+    # go 正典：object detail 无 GET 面（仅 PUT/DELETE）——pluck 断言走 PUT 回显与 list
     resp = c.put(f"/api/inspection/objects/{code}", {"name": f"{TOKEN} 项目改"}, format="json")
     assert resp.status_code == 200
     body = resp.json()
@@ -447,15 +469,10 @@ def test_object_parameter_link_requires_level_filters_and_unlink() -> None:
 def test_parameter_list_source_type_filter_and_defaults() -> None:
     par_official, par_custom = uniq("PARO"), uniq("PARC")
     c = client()
-    # 最小载荷 → 默认值镜像（aliases=[]、sourceType=official、sortOrder=0）
+    # 最小载荷 → 默认值镜像（0013 摘列后：sourceType=official、sortOrder=0）
     resp = c.post(
         "/api/inspection/parameters",
-        {
-            "code": par_official,
-            "name": f"{TOKEN} 碳化深度",
-            "rawName": f"{TOKEN} 碳化深度",
-            "canonicalName": f"{TOKEN} 碳化深度",
-        },
+        {"code": par_official, "name": f"{TOKEN} 碳化深度"},
         format="json",
     )
     assert resp.status_code == 200, resp.content
@@ -463,16 +480,12 @@ def test_parameter_list_source_type_filter_and_defaults() -> None:
     assert set(body) == {
         "code",
         "name",
-        "rawName",
-        "canonicalName",
-        "aliases",
         "sourceType",
         "sortOrder",
         "createdAt",
         "updatedAt",
     }
     assert body["sourceType"] == "official"
-    assert body["aliases"] == []
     assert body["sortOrder"] == 0
     # sourceType=custom 显式建 + 过滤（keyword 双保险唯一样本）
     assert (
@@ -481,8 +494,6 @@ def test_parameter_list_source_type_filter_and_defaults() -> None:
             {
                 "code": par_custom,
                 "name": f"{TOKEN} 自定义参数",
-                "rawName": f"{TOKEN} 自定义",
-                "canonicalName": f"{TOKEN} 自定义",
                 "sourceType": "custom",
             },
             format="json",
@@ -496,40 +507,28 @@ def test_parameter_list_source_type_filter_and_defaults() -> None:
 @pytest.mark.django_db
 @pytest.mark.fn("M06.F03.I03")
 def test_parameter_update_patch_semantics_and_aliases_replace() -> None:
-    """更新参数（补锚批）：PATCH 语义——body 传入键才写；aliases 传则整体替换；
-    未传字段（name/canonicalName/sourceType）保留；unit NON_NULL 首写后键在。"""
+    """更新参数（补锚批）：PATCH 语义——body 传入键才写；unit NON_NULL 首写后键在；
+    0013 摘列后 rawName/canonicalName/aliases 面（列+DTO）整体退役。"""
     code = uniq("PARU")
     c = client()
     assert (
         c.post(
             "/api/inspection/parameters",
-            {
-                "code": code,
-                "name": f"{TOKEN} 碳化深度",
-                "rawName": f"{TOKEN} 碳化深度",
-                "canonicalName": f"{TOKEN} 碳化深度",
-            },
+            {"code": code, "name": f"{TOKEN} 碳化深度"},
             format="json",
         ).status_code
         == 200
     )
-    # 传 aliases → 整体替换（两条）+ unit 首写（NON_NULL：前次响应键缺）
-    resp = c.put(
-        f"/api/inspection/parameters/{code}",
-        {"aliases": [f"{TOKEN} 碳化值甲", f"{TOKEN} 碳化值乙"], "unit": "mm"},
-        format="json",
-    )
+    # unit 首写（NON_NULL：create 最小载荷无 unit → 键缺）
+    resp = c.put(f"/api/inspection/parameters/{code}", {"unit": "mm"}, format="json")
     assert resp.status_code == 200, resp.content
     body = resp.json()
-    assert body["aliases"] == [f"{TOKEN} 碳化值甲", f"{TOKEN} 碳化值乙"]
     assert body["unit"] == "mm"
     assert body["name"] == f"{TOKEN} 碳化深度"  # 未传保留
-    assert body["canonicalName"] == f"{TOKEN} 碳化深度"
     assert body["sourceType"] == "official"  # 未传保留
-    # 再 PUT 不传 aliases → 不动；unit 改写
+    # 再 PUT unit 改写
     resp = c.put(f"/api/inspection/parameters/{code}", {"unit": "cm"}, format="json")
     assert resp.status_code == 200
-    assert resp.json()["aliases"] == [f"{TOKEN} 碳化值甲", f"{TOKEN} 碳化值乙"]
     assert resp.json()["unit"] == "cm"
     # miss → 404
     resp = c.put(f"/api/inspection/parameters/nope{TOKEN}", {"name": "x"}, format="json")
@@ -546,12 +545,7 @@ def test_parameter_delete_204_then_404() -> None:
     assert (
         c.post(
             "/api/inspection/parameters",
-            {
-                "code": code,
-                "name": f"{TOKEN} 待删参数",
-                "rawName": f"{TOKEN} 待删",
-                "canonicalName": f"{TOKEN} 待删",
-            },
+            {"code": code, "name": f"{TOKEN} 待删参数"},
             format="json",
         ).status_code
         == 200
@@ -567,9 +561,10 @@ def test_parameter_delete_204_then_404() -> None:
 @pytest.mark.django_db
 @pytest.mark.fn("M06.F03.I02")
 def test_parameter_create_missing_required_400() -> None:
+    """0013 摘列后必填面收窄为 code/name——缺 name → 400（BAD_REQUEST 信封）。"""
     resp = client().post(
         "/api/inspection/parameters",
-        {"code": uniq("PARX"), "name": "缺别名全称"},
+        {"code": uniq("PARX")},
         format="json",
     )
     assert resp.status_code == 400, resp.content

@@ -35,6 +35,8 @@ EXCLUDE_TABLES = {
 }
 
 # PG udt_name → Django 字段类。未知类型 raise 不静默（家族口径：生成器不猜）。
+# numeric 需精度/标度（tech_req min/max numeric(24,12)，2026-12-10 techreq-numeric
+# 精度镜像批：e-11 限值走 Decimal 不归零），render_column 按 args 扩展。
 FIELD_BY_UDT = {
     "text": "TextField",
     "varchar": "TextField",
@@ -45,6 +47,7 @@ FIELD_BY_UDT = {
     "date": "DateField",
     "timestamp": "DateTimeField",
     "timestamptz": "DateTimeField",
+    "numeric": "DecimalField",
 }
 
 
@@ -72,7 +75,11 @@ def parse_default(raw: str, udt: str) -> str:
         return raw.capitalize()
     if re.match(r"^-?\d+$", raw):
         return raw
-    raise SystemExit(f"未知默认值形状 {raw!r}（函数型/序列型不在家族形状内），raise 不静默")
+    if raw == "now()":
+        # timestamptz DEFAULT now()：db_default=Now()（django 5 db_default 支持
+        # 数据库函数表达式；INSERT 时由 ORM 求值，家族 created_at/updated_at 形状）
+        return "Now()"
+    raise SystemExit(f"未知默认值形状 {raw!r}（序列型不在家族形状内），raise 不静默")
 
 
 def fetch_tables(cur) -> list[str]:  # type: ignore[no-untyped-def]
@@ -90,11 +97,12 @@ def fetch_columns(cur, table: str) -> list[dict]:  # type: ignore[no-untyped-def
                    ON tc.constraint_name = k.constraint_name
                   AND tc.table_schema = k.table_schema
                   AND tc.table_name = k.table_name
-                 WHERE tc.constraint_type = 'PRIMARY KEY'
+                  AND tc.constraint_type = 'PRIMARY KEY'
                    AND tc.table_schema = c.table_schema
                    AND tc.table_name = c.table_name
                    AND k.column_name = c.column_name
-               )
+               ),
+               c.numeric_precision, c.numeric_scale
         FROM information_schema.columns c
         WHERE c.table_schema = 'public' AND c.table_name = %s
         ORDER BY c.ordinal_position
@@ -102,11 +110,16 @@ def fetch_columns(cur, table: str) -> list[dict]:  # type: ignore[no-untyped-def
         [table],
     )
     cols = []
-    for name, udt, nullable, default, is_pk in cur.fetchall():
+    for name, udt, nullable, default, is_pk, num_prec, num_scale in cur.fetchall():
         if not name.isidentifier() or keyword.iskeyword(name):
             raise SystemExit(f"{table}.{name}：非合法 Python 标识符，raise 不静默")
         if udt not in FIELD_BY_UDT:
             raise SystemExit(f"{table}.{name}：未知 PG 类型 {udt}，raise 不静默")
+        extra_args = ""
+        if udt == "numeric":
+            if not num_prec or num_scale is None:
+                raise SystemExit(f"{table}.{name}：numeric 缺精度/标度，raise 不静默")
+            extra_args = f"max_digits={num_prec}, decimal_places={num_scale}, "
         cols.append(
             {
                 "name": name,
@@ -114,10 +127,17 @@ def fetch_columns(cur, table: str) -> list[dict]:  # type: ignore[no-untyped-def
                 "nullable": nullable,
                 "default": parse_default(default, udt) if default is not None else None,
                 "is_pk": is_pk,
+                "extra_args": extra_args,
             }
         )
     if not any(c["is_pk"] for c in cols):
-        raise SystemExit(f"{table}：无主键，Django ORM 必须有 pk，raise 不静默")
+        # 无 PK 约束表（inspection_param_interface_links：pil_scope_unique 四列
+        # NULLS NOT DISTINCT 唯一，shared schema 2026-11-30 RN-103 人批形状）。
+        # Django ORM 元数据必须有 pk —— 落首列（ordinal_position）为「逻辑 pk」，
+        # 仅 Django 内部用（save/update 路由），不代表 DB 约束；schema parity
+        # 测试对无 PK 表跳过 pk 断言。
+        cols[0]["is_pk"] = True
+        cols[0]["logical_pk"] = True
     return cols
 
 
@@ -129,7 +149,15 @@ def render_column(col: dict) -> str:  # type: ignore[no-untyped-def]
         args.append("null=True")
     if col["default"] is not None:
         args.append(f"db_default={col['default']}")
-    return f"    {col['name']} = models.{col['field']}({', '.join(args)})"
+    if col.get("extra_args"):
+        args.append(col["extra_args"].rstrip(", "))
+    line = f"    {col['name']} = models.{col['field']}({', '.join(args)})"
+    if col.get("logical_pk"):
+        line = (
+            "    # 逻辑 pk：本表无 DB PK 约束（shared schema 四列 NULLS NOT DISTINCT\n"
+            "    # 唯一形状），Django ORM 元数据必需——不代表 DB 约束\n" + line
+        )
+    return line
 
 
 HEADER = """\
@@ -141,6 +169,7 @@ HEADER = """\
 # 手写业务方法写在各域 app，不进本文件。字段含义见 shared 仓 schema.ts。
 
 from django.db import models
+from django.db.models.functions import Now
 """
 
 

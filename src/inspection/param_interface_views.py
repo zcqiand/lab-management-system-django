@@ -1,13 +1,19 @@
-"""M06.F08 参数界面域 views + service —— rails ParamInterfaceService /
-ParamInterfaceJunctions 镜像（平台级字典，无 tenant_id；junction 复用 T3 helpers）。
+"""M06.F08 参数界面域 views + service —— lab-go ParamInterfaceService 逐条镜像
+（componentPath/isOfficial/sortOrder 已随 2026-11-10 schema 重组摘列；平台级
+字典，无 tenant_id；junction 复用 T3 helpers）。
 
-- list：keyword lower contains code/name；order (sort_order, code)；回显信封
-  page??1、pageSize 缺省 = len(items)（rails 分叉，勿套 receipts 的 20）
-- create：code + componentPath 必填 400；sortOrder 默认 0
-- update：nil-skip PATCH；updated_at 恒刷；delete miss→404
-- DTO：config 非 dict 回退 {}（响应恒对象）；NON_NULL 剔 None
-- links：POST=upsert（PK=parameter+interface）恒 204；DELETE=幂等 no-op 204
-  （rails `&.destroy!` 镜像）；GET=短信封 page=1/pageSize=len + 双 query 过滤
+- list：keyword lower contains code/name；order code asc（sort_order 列退役）；
+  回显信封 page??1、pageSize 缺省 = len(items)
+- create：code 必填 400；version 服务端管理恒 1；config 缺省 {}（ADR-0056
+  表单结构 schema——若给必须为对象）
+- update：PATCH truthy name/description（非空才写）+ config 非 None 才写；
+  version 服务端管理不可改；updated_at 恒刷；miss→404
+- DTO：code/name/description/version/config/createdAt/updatedAt；config 非 dict
+  回退 {}（响应恒对象）；NON_NULL 剔 None
+- links：junction 4 键契约（parameter/paramInterface 必填 + reportName/
+  inspectionStandard 可空作用域，pil_scope_unique NULLS NOT DISTINCT）——
+  POST=upsert（2 键 param+iface 定位、载荷写两作用域列）恒 204；DELETE=2 键
+  删全部作用域行幂等 204；GET=2 过滤 + 短信封 page=1/pageSize=len
 """
 
 from __future__ import annotations
@@ -29,17 +35,6 @@ from inspection.helpers import (
     upsert_junction,
 )
 from receipts.service import clean_dto
-
-FIELDS = ("name", "componentPath", "description", "isOfficial", "sortOrder", "config")
-
-
-def _camel_to_attr(name: str) -> str:
-    out = []
-    for i, ch in enumerate(name):
-        if ch.isupper() and i > 0:
-            out.append("_")
-        out.append(ch.lower())
-    return "".join(out)
 
 
 def _body(request: Request) -> dict[str, Any]:
@@ -79,10 +74,8 @@ def _dto(row: InspectionParamInterfaces) -> dict[str, Any]:
         {
             "code": row.code,
             "name": row.name,
-            "componentPath": row.component_path,
             "description": row.description,
-            "isOfficial": row.is_official,
-            "sortOrder": row.sort_order,
+            "version": row.version,
             "config": row.config if isinstance(row.config, dict) else {},
             "createdAt": row.created_at,
             "updatedAt": row.updated_at,
@@ -93,7 +86,7 @@ def _dto(row: InspectionParamInterfaces) -> dict[str, Any]:
 
 
 def list_items(keyword: str | None) -> list[dict[str, Any]]:
-    rows = list(InspectionParamInterfaces.objects.all().order_by("sort_order", "code"))
+    rows = list(InspectionParamInterfaces.objects.all().order_by("code"))
     if keyword:
         needle = keyword.lower()
         rows = [
@@ -103,18 +96,20 @@ def list_items(keyword: str | None) -> list[dict[str, Any]]:
 
 
 def create(body: dict[str, Any]) -> dict[str, Any]:
-    require_non_blank(**{"code": body.get("code"), "componentPath": body.get("componentPath")})
-    if body.get("code") is None or body.get("componentPath") is None:
-        raise BadRequestError("code and componentPath are required")
+    code = body.get("code")
+    if code is None or not str(code).strip():
+        raise BadRequestError("code is required")
+    config = body.get("config")
+    # ADR-0056：config 若给必须为对象（数组不算——表单结构 schema）
+    if config is not None and not isinstance(config, dict):
+        raise BadRequestError("config 必须为对象（表单结构 schema）")
     now = now_iso()
     row = InspectionParamInterfaces.objects.create(
-        code=body["code"],
-        name=body.get("name"),
-        component_path=body["componentPath"],
-        description=body.get("description"),
-        is_official=body.get("isOfficial"),
-        sort_order=body.get("sortOrder") or 0,
-        config=body.get("config"),
+        code=code,
+        name=body.get("name") or None,
+        description=body.get("description") or None,
+        version=1,  # 服务端管理常量 1（go/rules 同款）
+        config=config if config is not None else {},
         created_at=now,
         updated_at=now,
     )
@@ -123,10 +118,16 @@ def create(body: dict[str, Any]) -> dict[str, Any]:
 
 def update(code: str, body: dict[str, Any]) -> dict[str, Any]:
     row = _found(code)
-    for field in FIELDS:
-        value = body.get(field)
-        if value is not None:
-            setattr(row, _camel_to_attr(field), value)
+    if body.get("name") is not None and str(body["name"]) != "":
+        row.name = body["name"]
+    if body.get("description") is not None and str(body["description"]) != "":
+        row.description = body["description"]
+    if body.get("config") is not None:
+        # ADR-0056：config 非 None 才写且必须为对象
+        if not isinstance(body["config"], dict):
+            raise BadRequestError("config 必须为对象（表单结构 schema）")
+        row.config = body["config"]
+    # version 服务端管理不可改（body.version 静默忽略）
     row.updated_at = now_iso()
     row.save()
     return _dto(row)
@@ -182,8 +183,7 @@ def param_interface_links(request: Request) -> Response:
                 "paramInterfaceCode": body.get("paramInterfaceCode"),
             }
         )
-        if body.get("inspectionParameterCode") is None or body.get("paramInterfaceCode") is None:
-            raise BadRequestError("junction link fields must be non-blank")
+        # 4 键契约：2 键定位（param+iface），reportName/inspectionStandard 可空作用域
         upsert_junction(
             InspectionParamInterfaceLinks,
             key_values={
@@ -192,7 +192,7 @@ def param_interface_links(request: Request) -> Response:
             },
             payload_values={
                 "report_name_code": body.get("reportNameCode"),
-                "config": body.get("config"),
+                "inspection_standard_code": body.get("inspectionStandardCode"),
             },
         )
         return Response(status=204)
@@ -219,7 +219,7 @@ def param_interface_links(request: Request) -> Response:
                 "inspectionParameterCode": r.inspection_parameter_code,
                 "paramInterfaceCode": r.param_interface_code,
                 "reportNameCode": r.report_name_code,
-                "config": r.config,
+                "inspectionStandardCode": r.inspection_standard_code,
             }
         )
         for r in rows

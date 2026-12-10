@@ -1,23 +1,20 @@
-"""基础数据码表 16 端点 views —— rails app/services/catalog/catalog_service.rb 逐条
-镜像（T4 初版镜像 fastapi impl/inspection_catalog_impl.py，Final review C-1 裁定
-改随 rails/springboot 参照：撞全局 code PK 收敛 400，不 merge 不劫持租户）。
+"""基础数据码表 16 端点 views —— rails app/services/catalog/catalog_service.rb 镜像
+（lab-go CatalogService REQ-2026-004 Task 6 同源；Final review C-1 裁定保留）。
 
 4 表（models=M04.F06 型号 / specs=F07 规格 / grades=F08 等级 / brands=F09 牌号）
 同构，family 表驱动合并（fastapi _Family 同款）：
 
-- tenant 收口：list 按 tenant 等值；update/delete 按 tenant+code 定位，他人租户行
-  miss → 404（隔离）
-- create = 裸 create（rails create! 同款）：撞全局 code 唯一约束 → IntegrityError
-  → 全局 handler 400 "constraint violation"（sortOrder 默认 0）；返回 200。
-  fastapi 的 merge+租户改写语义为家族在册分叉（跨租户撞码会劫持他人租户行）不随
-- update = PATCH（None 跳过）+ updatedAt 刷新
-- delete 命中 204 / miss 404
+- **平台级全局共享**：2026-11-09 shared 六裁定摘 tenant_id 列（原 tenant 唯一
+  索引自相矛盾、跨租户撞码互劫持）——list/create/update/delete 均不涉租户；
+  契约 required tenantId 摘列后恒缺（渲染层 nil 键丢弃口径，go 同款）
+- create = 裸 create（rails create! 同款）：撞全局 code PK → IntegrityError
+  → 全局 handler 400 "constraint violation"（不 merge）；返回 200
+- update = PATCH（None 跳过）+ updatedAt 刷新；delete 命中 204 / miss 404
 - list 回显域分页：items 全量、page??1、pageSize??len、total=len，ORDER BY
-  sort_order,code；keyword lower contains code/name
+  sort_order,code；keyword lower contains code/name + objectCode 等值过滤
 - DTO 出口 NON_NULL：None 键缺席
 
-鉴权：码表租户收口面——decode-only bearer + tenant_id claim 缺省 directory 默认租户
-（fastapi current_tenant_or_default 镜像，helpers 同款）。
+鉴权：decode-only bearer（字典/码表域无租户收口——tenant_id claim 不参与数据面）。
 """
 
 from __future__ import annotations
@@ -33,14 +30,7 @@ from rest_framework.response import Response
 
 from authn.errors import BadRequestError
 from entities.models import InspectionBrands, InspectionGrades, InspectionModels, InspectionSpecs
-from inspection.helpers import (
-    current_tenant_or_default,
-    keyword_hit,
-    now_iso,
-    require_login_claims,
-    require_non_blank,
-    scoped_row_or_404,
-)
+from inspection.helpers import get_or_404, keyword_hit, now_iso, require_login_claims
 
 
 def _body(request: Request) -> dict[str, Any]:
@@ -71,7 +61,6 @@ def _dto(row: Any) -> dict[str, Any]:
     return _clean(
         {
             "code": row.code,
-            "tenantId": row.tenant_id,
             "inspectionObjectCode": row.inspection_object_code,
             "name": row.name,
             "remark": row.remark,
@@ -98,15 +87,11 @@ _FAMILIES: dict[str, _Family] = {
 }
 
 
-def _list(fam: _Family, request: Request, claims: dict[str, Any]) -> Response:
-    """Repository filter 镜像：tenant 等值 + objectCode/keyword 非空才过滤，
-    ORDER BY sort_order,code；Page 包裹 page??1 / pageSize??len / total=len，
+def _list(fam: _Family, request: Request) -> Response:
+    """全局共享（无 tenant 过滤）：objectCode/keyword 非空才过滤，ORDER BY
+    sort_order,code；Page 包裹 page??1 / pageSize??len / total=len，
     items 恒全量（回显域，5.127③ 定稿表）。"""
-    tenant = current_tenant_or_default(claims)
-    rows = sorted(
-        fam.entity.objects.filter(tenant_id=tenant),
-        key=lambda r: (r.sort_order, r.code),
-    )
+    rows = sorted(fam.entity.objects.all(), key=lambda r: (r.sort_order, r.code))
     object_code = request.GET.get("inspectionObjectCode")
     if object_code:
         rows = [r for r in rows if r.inspection_object_code == object_code]
@@ -126,18 +111,16 @@ def _list(fam: _Family, request: Request, claims: dict[str, Any]) -> Response:
     )
 
 
-def _create(fam: _Family, request: Request, claims: dict[str, Any]) -> Response:
-    """裸 create（rails create! 镜像）：撞全局 code 唯一约束 IntegrityError →
-    全局 handler 400 "constraint violation"（Final review C-1：不 merge——原
-    filter(code) 探测会跨租户劫持他人租户行；fastapi merge 分叉不随）。"""
+def _create(fam: _Family, request: Request) -> Response:
+    """裸 create（rails create! 镜像）：撞全局 code PK IntegrityError →
+    全局 handler 400 "constraint violation"（Final review C-1：不 merge）。"""
     body = _body(request)
-    require_non_blank(code=body.get("code"), name=body.get("name"))
-    tenant = current_tenant_or_default(claims)
+    if not body.get("code") or not body.get("name"):
+        raise BadRequestError("code and name are required")
     now = now_iso()
     sort_order = _int(body.get("sortOrder"))
     row = fam.entity.objects.create(
         code=body["code"],
-        tenant_id=tenant,
         inspection_object_code=body.get("inspectionObjectCode"),
         name=body["name"],
         remark=body.get("remark"),
@@ -148,16 +131,15 @@ def _create(fam: _Family, request: Request, claims: dict[str, Any]) -> Response:
     return Response(_dto(row), status=200)
 
 
-def _update(fam: _Family, request: Request, code: str, claims: dict[str, Any]) -> Response:
+def _update(fam: _Family, request: Request, code: str) -> Response:
     """applyUpdate 镜像：PATCH（None 跳过）+ updatedAt=now。"""
-    tenant = current_tenant_or_default(claims)
-    row = scoped_row_or_404(fam.entity, code, tenant, fam.label)
+    row = get_or_404(fam.entity, code)
     body = _body(request)
-    if "inspectionObjectCode" in body and body["inspectionObjectCode"] is not None:
+    if body.get("inspectionObjectCode") is not None:
         row.inspection_object_code = body["inspectionObjectCode"]
     if body.get("name") is not None:
         row.name = body["name"]
-    if "remark" in body and body["remark"] is not None:
+    if body.get("remark") is not None:
         row.remark = body["remark"]
     sort_order = _int(body.get("sortOrder"))
     if sort_order is not None:
@@ -167,11 +149,9 @@ def _update(fam: _Family, request: Request, code: str, claims: dict[str, Any]) -
     return Response(_dto(row), status=200)
 
 
-def _delete(fam: _Family, code: str, claims: dict[str, Any]) -> Response:
+def _delete(fam: _Family, code: str) -> Response:
     """Service delete 镜像：miss → 404；命中删除（204 由 view 收口）。"""
-    tenant = current_tenant_or_default(claims)
-    row = scoped_row_or_404(fam.entity, code, tenant, fam.label)
-    row.delete()
+    get_or_404(fam.entity, code).delete()
     return Response(status=204)
 
 
@@ -181,16 +161,16 @@ def _make_dispatchers(name: str, fam: _Family) -> tuple[Callable[..., Any], Call
     __name__ 先赋再装饰（django-stubs 把 @api_view 视作 AsView，装饰后无 __name__）。"""
 
     def collection(request: Request) -> Response:
-        claims = require_login_claims(request)
+        require_login_claims(request)
         if request.method == "POST":
-            return _create(fam, request, claims)
-        return _list(fam, request, claims)
+            return _create(fam, request)
+        return _list(fam, request)
 
     def detail(request: Request, code: str) -> Response:
-        claims = require_login_claims(request)
+        require_login_claims(request)
         if request.method == "DELETE":
-            return _delete(fam, code, claims)
-        return _update(fam, request, code, claims)
+            return _delete(fam, code)
+        return _update(fam, request, code)
 
     collection.__name__ = f"catalog_{name}"
     detail.__name__ = f"catalog_{name}_detail"

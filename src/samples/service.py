@@ -38,14 +38,11 @@ SAMPLE_FIELDS = (
     "supplyUnit",
     "arrivalDate",
     "samplingDate",
-    "curingCondition",
-    "age",
     "remark",
 )
 RECORD_FIELDS = (
     "parameterCode",
     "standardCode",
-    "requirementCode",
     "requirement",
     "result",
     "verdict",
@@ -97,6 +94,9 @@ def create_sample(tenant: str, body: dict[str, Any]) -> dict[str, Any]:
     now = now_iso()
     values: dict[str, Any] = {
         "id": f"S-{uuid.uuid4()}",
+        # sampleCode：create 必填且必写（此前漏写 → Django NOT NULL text 列静默
+        # 填 ''，idx_samples_tenant_code 唯一索引上线后第二次 '' 插入撞唯一键实锤）
+        "sample_code": body["sampleCode"],
         "receipt_id": receipt_id,
         "tenant_id": tenant,
         "ext": body.get("ext") or {},
@@ -159,8 +159,6 @@ def sample_dto(row: Samples) -> dict[str, Any]:
         "supplyUnit": row.supply_unit,
         "arrivalDate": row.arrival_date,
         "samplingDate": row.sampling_date,
-        "curingCondition": row.curing_condition,
-        "age": row.age,
         "ext": row.ext or {},
         "remark": row.remark,
         "tenantId": row.tenant_id,
@@ -250,7 +248,6 @@ def record_dto(row: TestRecords) -> dict[str, Any]:
         "sampleId": row.sample_id,
         "parameterCode": row.parameter_code,
         "standardCode": row.standard_code,
-        "requirementCode": row.requirement_code,
         "requirement": row.requirement,
         "result": row.result,
         "verdict": row.verdict,

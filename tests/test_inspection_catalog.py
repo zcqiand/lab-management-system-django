@@ -89,7 +89,8 @@ def test_family_roundtrip(name: str, prefix: str) -> None:
     assert body["code"] == code_a
     assert body["name"] == f"{TOKEN} 甲"
     assert body["remark"] == "r1"
-    assert body["tenantId"] == "TENANT-001"  # 无 claim → directory 默认租户
+    # 2026-11-09 shared 六裁定：码表全局共享摘 tenant_id 列——DTO 不再携带 tenantId
+    assert "tenantId" not in body
     assert "inspectionObjectCode" not in body  # NON_NULL：None 键缺席
     assert (
         c.post(
@@ -199,18 +200,21 @@ def test_update_partial_merge_skips_missing_fields() -> None:
 
 @pytest.mark.django_db
 @pytest.mark.fn("M04.F06.I01")
-def test_tenant_isolation_scoped_list_update_delete() -> None:
-    """tenant 收口：他人租户行 list 不可见，PUT/DELETE miss → 404。"""
+def test_global_shared_list_update_delete() -> None:
+    """2026-11-09 shared 六裁定：码表全局共享（tenant_id 列已摘）——任意认证 token
+    对同一行可见可改可删（无租户隔离面）。"""
     c = client()
     code = uniq("MD")
-    c.post("/api/catalog/models", {"code": code, "name": f"{TOKEN} 隔离"}, format="json")
+    c.post("/api/catalog/models", {"code": code, "name": f"{TOKEN} 全局"}, format="json")
     other = client({"sub": "bob", "tenant_id": "TENANT-002"})
     r = other.get("/api/catalog/models", {"keyword": TOKEN})
-    assert r.json()["total"] == 0  # 他人租户不可见
-    assert other.put(f"/api/catalog/models/{code}", {"name": "x"}, format="json").status_code == 404
-    assert other.delete(f"/api/catalog/models/{code}").status_code == 404
-    # 本租户仍可见可改
-    assert c.get("/api/catalog/models", {"keyword": TOKEN}).json()["total"] == 1
+    assert r.json()["total"] == 1  # 全局共享：他人 token 同样可见
+    assert (
+        other.put(f"/api/catalog/models/{code}", {"name": f"{TOKEN} 改"}, format="json").status_code
+        == 200
+    )
+    assert other.delete(f"/api/catalog/models/{code}").status_code == 204
+    assert c.get("/api/catalog/models", {"keyword": TOKEN}).json()["total"] == 0
 
 
 @pytest.mark.django_db

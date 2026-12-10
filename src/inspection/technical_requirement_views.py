@@ -5,15 +5,15 @@ object × parameter × standard）。
 
 - list：4 过滤（object/parameter/standard/verificationStatus）；order
   (sort_order, object, parameter, standard)；裸数组（无分页信封）
-- V020（账 11 收链 2026-11-18，shared 0010_red_surge 镜像）：变体列
-  brand/model/spec/grade/sieve NOT NULL DEFAULT ''（'' 哨兵=不限维度）进 8 列 PK；
-  三键 API=精确命中变体族 '' 行（spring IdClass 同裁定）；create 五变体
-  nil 归一 ''（写 NULL 即 23502 → 500）
-- create：三键任一缺失 400；**create=JPA merge**（同 8 键覆盖整行含
-  createdAt——springboot repo.save 镜像，T4 码表 overwrite 裁定同族）；
-  枚举缺省 valueType=numeric / comparison=≥ / judgmentMode=manual /
-  verificationStatus=draft（`body[k] || default`）；NULLABLE 10 键直透；
-  sortOrder 默认 0
+- V020 + 0016（go 正典）：六变体列 conditions/brand/model/spec/grade/sieve
+  NOT NULL DEFAULT ''（'' 哨兵=不限维度；0016 起 conditions 升第 4 PK 键入族）
+  = 9 列复合 PK；三键 API=精确命中变体族 '' 行；create 六变体 nil 归一 ''
+  （写 NULL 即 23502 → 500）
+- create：三键任一缺失 400；**create=JPA merge**（go CreateTechReq 同款——
+  merge 命中判定=三键+六变体全 '' 的族行；命中 → 覆盖非 PK 载荷含 createdAt，
+  未命中 → 裸 insert 可落非 '' 变体行）；枚举缺省 valueType=numeric /
+  comparison=≥ / judgmentMode=manual / verificationStatus=draft
+  （`body[k] || default`）；NULLABLE 9 键直透；sortOrder 默认 0
 - update：全字段跳 None（mapper `!= null` 镜像）；updated_at 恒刷
 - delete miss→404；隔离：他人租户行 miss → 404 境外不可见
 - DTO：NON_NULL 递归剔 None（clean_dto）
@@ -43,9 +43,9 @@ ENUM_DEFAULTS = {
     "verificationStatus": "draft",
 }
 
-# 无缺省、直透 body 的可空列（rails NULLABLE 键，V020 后五变体已出列进 VARIANTS）
+# 无缺省、直透 body 的可空列（rails NULLABLE 键；conditions 已随 0016 出列进
+# VARIANTS——PK 成员 nil 归一 '' 不可 NULL）
 NULLABLE = (
-    "conditions",
     "minValue",
     "maxValue",
     "targetValue",
@@ -57,9 +57,9 @@ NULLABLE = (
     "remark",
 )
 
-# V020 变体列：NOT NULL DEFAULT ''（'' 哨兵=不限维度）——create 归一 ''，
-# 读写/delete 全走 8 键（三键 + 变体族 ''）
-VARIANTS = ("brand", "model", "spec", "grade", "sieve")
+# V020+0016 变体列：NOT NULL DEFAULT ''（'' 哨兵=不限维度；conditions 第 4 键
+# 在族）——create 归一 ''，三键读写/delete 全走 9 键族行（六变体全 ''）
+VARIANTS = ("conditions", "brand", "model", "spec", "grade", "sieve")
 
 # mapper applyUpdate 全字段跳 None（含三键外的全部可变列）
 UPDATE_FIELDS = ENUM_DEFAULTS.keys() | NULLABLE | {"sortOrder"}
@@ -124,16 +124,13 @@ def _dto(row: InspectionTechnicalRequirements) -> dict[str, Any]:
 
 
 def _pk_key(object_code: str, parameter_code: str, standard_code: str) -> dict[str, str]:
-    """8 键定位 dict：三键 + 变体族 ''（三键 API=精确命中变体族 '' 行，V020）。"""
+    """9 键定位 dict：三键 + 六变体全 ''（三键 API=精确命中变体族 '' 行，
+    V020+0016——go techReqVariantWhere 同款）。"""
     return {
         "inspection_object_code": object_code,
         "inspection_parameter_code": parameter_code,
         "judgment_standard_code": standard_code,
-        "brand": "",
-        "model": "",
-        "spec": "",
-        "grade": "",
-        "sieve": "",
+        **{f: "" for f in VARIANTS},
     }
 
 
@@ -198,17 +195,19 @@ def create(body: dict[str, Any]) -> dict[str, Any]:
     values["sort_order"] = body.get("sortOrder") or 0
     values["created_at"] = now
     values["updated_at"] = now
-    # JPA merge 镜像：同三键+同租户覆盖整行（含 createdAt）。复合 PK 表禁
-    # row.save()（Django legacy 多 primary_key=True 只认首列作 Meta.pk，UPDATE
-    # WHERE 只按首列误伤兄弟行——T9 实锤），改走 queryset.update（WHERE 全键）
-    # V020：五变体 nil 归一 '' 进 8 列 PK——merge 键随 body 变体（同 3 键不同
-    # brand=不同行，fastapi session.get 8 元组同裁定）；写 NULL 即 23502 → 500
-    key = _pk_key(object_code, parameter_code, standard_code) | {
-        _camel_to_attr(f): body.get(f) or "" for f in VARIANTS
-    }
-    if not InspectionTechnicalRequirements.objects.filter(**key).update(**values):
-        InspectionTechnicalRequirements.objects.create(**key, **values)
-    return _dto(InspectionTechnicalRequirements.objects.get(**key))
+    # JPA merge 镜像（go CreateTechReq 同款）：merge 命中判定=三键+六变体全 ''
+    # 的族行；命中 → 覆盖非 PK 载荷（含 createdAt）；未命中 → 裸 insert（body
+    # 变体可落非 '' 行）。复合 PK 表禁 row.save()（Django legacy 多 primary_key
+    # =True 只认首列作 Meta.pk，UPDATE WHERE 只按首列误伤兄弟行——T9 实锤），
+    # 改走 queryset.update（WHERE 全 9 键族行）。merge 载荷不含 PK 成员（六变体
+    # 族键不可经 create-merge 改写—— 族键写 NULL/移键即撞 9 列 PK）
+    family = _pk_key(object_code, parameter_code, standard_code)
+    variants = {_camel_to_attr(f): body.get(f) or "" for f in VARIANTS}
+    if InspectionTechnicalRequirements.objects.filter(**family).exists():
+        InspectionTechnicalRequirements.objects.filter(**family).update(**values)
+    else:
+        InspectionTechnicalRequirements.objects.create(**{**family, **variants}, **values)
+    return _dto(InspectionTechnicalRequirements.objects.get(**family))
 
 
 def update(

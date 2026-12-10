@@ -6,6 +6,7 @@
 # 手写业务方法写在各域 app，不进本文件。字段含义见 shared 仓 schema.ts。
 
 from django.db import models
+from django.db.models.functions import Now
 
 
 class Contracts(models.Model):
@@ -26,14 +27,14 @@ class Contracts(models.Model):
     contact_person = models.TextField(db_column="contact_person", null=True)
     contact_phone = models.TextField(db_column="contact_phone", null=True)
     entrusted_date = models.TextField(db_column="entrusted_date", null=True)
-    status = models.TextField(db_column="status", db_default="active")
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    status = models.TextField(db_column="status", db_default='active')
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    tenant_id = models.TextField(db_column="tenant_id")
 
     class Meta:
         managed = False
-        db_table = "contracts"
+        db_table = 'contracts'
 
 
 class InspectionBrands(models.Model):
@@ -42,35 +43,30 @@ class InspectionBrands(models.Model):
     name = models.TextField(db_column="name")
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_brands"
+        db_table = 'inspection_brands'
 
 
 class InspectionCalculationMethods(models.Model):
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
-    testing_standard_code = models.TextField(db_column="testing_standard_code", null=True)
-    report_name_code = models.TextField(db_column="report_name_code", null=True)
-    algorithm_type = models.TextField(db_column="algorithm_type", db_default="manual")
-    specimen_count = models.IntegerField(db_column="specimen_count", db_default=1)
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
+    testing_standard_code = models.TextField(db_column="testing_standard_code", primary_key=True)
+    algorithm_type = models.TextField(db_column="algorithm_type", db_default='manual')
     formula = models.TextField(db_column="formula", null=True)
     conditions = models.TextField(db_column="conditions", null=True)
     rounding_rule = models.TextField(db_column="rounding_rule", null=True)
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_calculation_methods"
+        db_table = 'inspection_calculation_methods'
 
 
 class InspectionGrades(models.Model):
@@ -79,13 +75,12 @@ class InspectionGrades(models.Model):
     name = models.TextField(db_column="name")
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_grades"
+        db_table = 'inspection_grades'
 
 
 class InspectionModels(models.Model):
@@ -94,154 +89,161 @@ class InspectionModels(models.Model):
     name = models.TextField(db_column="name")
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_models"
+        db_table = 'inspection_models'
 
 
 class InspectionObjectParameters(models.Model):
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
-    qualification_level = models.TextField(db_column="qualification_level", db_default="QUALIFIED")
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
+    qualification_level = models.TextField(db_column="qualification_level", db_default='QUALIFIED')
     source_page = models.IntegerField(db_column="source_page", null=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_object_parameters"
+        db_table = 'inspection_object_parameters'
 
 
 class InspectionObjectReportNames(models.Model):
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
     report_name_code = models.TextField(db_column="report_name_code", primary_key=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_object_report_names"
+        db_table = 'inspection_object_report_names'
 
 
 class InspectionObjectStandards(models.Model):
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
-    inspection_standard_code = models.TextField(
-        db_column="inspection_standard_code", primary_key=True
-    )
+    inspection_standard_code = models.TextField(db_column="inspection_standard_code", primary_key=True)
     role = models.TextField(db_column="role", primary_key=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_object_standards"
+        db_table = 'inspection_object_standards'
 
 
 class InspectionObjects(models.Model):
     code = models.TextField(db_column="code", primary_key=True)
-    inspection_specialty_code = models.TextField(db_column="inspection_specialty_code")
     source_project_no = models.TextField(db_column="source_project_no")
     source_project_name = models.TextField(db_column="source_project_name")
     name = models.TextField(db_column="name")
-    is_optional_for_qualification = models.BooleanField(
-        db_column="is_optional_for_qualification", db_default=False
-    )
+    is_optional_for_qualification = models.BooleanField(db_column="is_optional_for_qualification", db_default=False)
     is_official = models.BooleanField(db_column="is_official", db_default=True)
     enabled = models.BooleanField(db_column="enabled", db_default=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_objects"
+        db_table = 'inspection_objects'
 
 
 class InspectionParamInterfaceLinks(models.Model):
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
-    param_interface_code = models.TextField(db_column="param_interface_code", primary_key=True)
+    # 逻辑 pk：本表无 DB PK 约束（shared schema 四列 NULLS NOT DISTINCT
+    # 唯一形状），Django ORM 元数据必需——不代表 DB 约束
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
+    param_interface_code = models.TextField(db_column="param_interface_code")
     report_name_code = models.TextField(db_column="report_name_code", null=True)
-    config = models.JSONField(db_column="config", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    inspection_standard_code = models.TextField(db_column="inspection_standard_code", null=True)
 
     class Meta:
         managed = False
-        db_table = "inspection_param_interface_links"
+        db_table = 'inspection_param_interface_links'
 
 
 class InspectionParamInterfaces(models.Model):
     code = models.TextField(db_column="code", primary_key=True)
     name = models.TextField(db_column="name", null=True)
-    component_path = models.TextField(db_column="component_path")
     description = models.TextField(db_column="description", null=True)
-    is_official = models.BooleanField(db_column="is_official", null=True)
-    sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     config = models.JSONField(db_column="config", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    version = models.IntegerField(db_column="version", db_default=1)
 
     class Meta:
         managed = False
-        db_table = "inspection_param_interfaces"
+        db_table = 'inspection_param_interfaces'
 
 
 class InspectionParameters(models.Model):
     code = models.TextField(db_column="code", primary_key=True)
     name = models.TextField(db_column="name")
-    raw_name = models.TextField(db_column="raw_name")
-    canonical_name = models.TextField(db_column="canonical_name")
-    method_text = models.TextField(db_column="method_text", null=True)
-    aliases = models.JSONField(db_column="aliases", db_default=list)
     unit = models.TextField(db_column="unit", null=True)
-    source_type = models.TextField(db_column="source_type", db_default="official")
+    source_type = models.TextField(db_column="source_type", db_default='official')
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_parameters"
+        db_table = 'inspection_parameters'
+
+
+class InspectionReportNameInterfaceLinks(models.Model):
+    report_name_code = models.TextField(db_column="report_name_code", primary_key=True)
+    report_name_interface_code = models.TextField(db_column="report_name_interface_code", primary_key=True)
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = 'inspection_report_name_interface_links'
+
+
+class InspectionReportNameInterfaces(models.Model):
+    code = models.TextField(db_column="code", primary_key=True)
+    name = models.TextField(db_column="name", null=True)
+    description = models.TextField(db_column="description", null=True)
+    version = models.IntegerField(db_column="version", db_default=1)
+    config = models.JSONField(db_column="config", null=True)
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = 'inspection_report_name_interfaces'
 
 
 class InspectionReportNameParameters(models.Model):
     report_name_code = models.TextField(db_column="report_name_code", primary_key=True)
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_report_name_parameters"
+        db_table = 'inspection_report_name_parameters'
 
 
 class InspectionReportNameStandards(models.Model):
     report_name_code = models.TextField(db_column="report_name_code", primary_key=True)
-    inspection_standard_code = models.TextField(
-        db_column="inspection_standard_code", primary_key=True
-    )
+    inspection_standard_code = models.TextField(db_column="inspection_standard_code", primary_key=True)
     role = models.TextField(db_column="role", primary_key=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_report_name_standards"
+        db_table = 'inspection_report_name_standards'
 
 
 class InspectionReportNames(models.Model):
@@ -250,15 +252,14 @@ class InspectionReportNames(models.Model):
     full_name = models.TextField(db_column="full_name", null=True)
     template_path = models.TextField(db_column="template_path", null=True)
     summary_name = models.TextField(db_column="summary_name", null=True)
-    ext_fields = models.JSONField(db_column="ext_fields", null=True)
     description = models.TextField(db_column="description", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_report_names"
+        db_table = 'inspection_report_names'
 
 
 class InspectionSpecialties(models.Model):
@@ -268,26 +269,24 @@ class InspectionSpecialties(models.Model):
     is_official = models.BooleanField(db_column="is_official", db_default=True)
     enabled = models.BooleanField(db_column="enabled", db_default=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_specialties"
+        db_table = 'inspection_specialties'
 
 
 class InspectionSpecialtyObjects(models.Model):
-    inspection_specialty_code = models.TextField(
-        db_column="inspection_specialty_code", primary_key=True
-    )
+    inspection_specialty_code = models.TextField(db_column="inspection_specialty_code", primary_key=True)
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_specialty_objects"
+        db_table = 'inspection_specialty_objects'
 
 
 class InspectionSpecs(models.Model):
@@ -296,83 +295,71 @@ class InspectionSpecs(models.Model):
     name = models.TextField(db_column="name")
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_specs"
+        db_table = 'inspection_specs'
 
 
 class InspectionStandardParameters(models.Model):
-    inspection_standard_code = models.TextField(
-        db_column="inspection_standard_code", primary_key=True
-    )
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    inspection_standard_code = models.TextField(db_column="inspection_standard_code", primary_key=True)
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_standard_parameters"
+        db_table = 'inspection_standard_parameters'
 
 
 class InspectionStandards(models.Model):
     code = models.TextField(db_column="code", primary_key=True)
     name = models.TextField(db_column="name")
     version = models.TextField(db_column="version", null=True)
-    status = models.TextField(db_column="status", db_default="active")
+    status = models.TextField(db_column="status", db_default='active')
     source_document_id = models.TextField(db_column="source_document_id", null=True)
     source_hash = models.TextField(db_column="source_hash", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_standards"
+        db_table = 'inspection_standards'
 
 
 class InspectionTechnicalRequirements(models.Model):
-    # V020（账 11 收链 2026-11-18，shared 0010_red_surge 镜像）：变体列 NOT NULL
-    # DEFAULT ''（'' 哨兵=不限维度）进 8 列 PK；旧 tech_req_brand/model/grade/
-    # spec_fk 四字典 FK 已撤。managed=False 不建库，模型面只镜像 DB 真形。
     inspection_object_code = models.TextField(db_column="inspection_object_code", primary_key=True)
-    inspection_parameter_code = models.TextField(
-        db_column="inspection_parameter_code", primary_key=True
-    )
+    inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
     judgment_standard_code = models.TextField(db_column="judgment_standard_code", primary_key=True)
-    conditions = models.TextField(db_column="conditions", null=True)
-    value_type = models.TextField(db_column="value_type", db_default="numeric")
-    min_value = models.IntegerField(db_column="min_value", null=True)
-    max_value = models.IntegerField(db_column="max_value", null=True)
+    conditions = models.TextField(db_column="conditions", primary_key=True, db_default='')
+    value_type = models.TextField(db_column="value_type", db_default='numeric')
+    min_value = models.DecimalField(db_column="min_value", null=True, max_digits=24, decimal_places=12)
+    max_value = models.DecimalField(db_column="max_value", null=True, max_digits=24, decimal_places=12)
     target_value = models.TextField(db_column="target_value", null=True)
     expression = models.TextField(db_column="expression", null=True)
     unit = models.TextField(db_column="unit", null=True)
     comparison = models.TextField(db_column="comparison")
-    judgment_mode = models.TextField(db_column="judgment_mode", db_default="manual")
-    verification_status = models.TextField(db_column="verification_status", db_default="draft")
+    judgment_mode = models.TextField(db_column="judgment_mode", db_default='manual')
+    verification_status = models.TextField(db_column="verification_status", db_default='draft')
     clause = models.TextField(db_column="clause", null=True)
     source_page = models.IntegerField(db_column="source_page", null=True)
     source_hash = models.TextField(db_column="source_hash", null=True)
-    brand = models.TextField(db_column="brand", primary_key=True, db_default="")
-    model = models.TextField(db_column="model", primary_key=True, db_default="")
-    grade = models.TextField(db_column="grade", primary_key=True, db_default="")
-    spec = models.TextField(db_column="spec", primary_key=True, db_default="")
-    sieve = models.TextField(db_column="sieve", primary_key=True, db_default="")
+    brand = models.TextField(db_column="brand", primary_key=True, db_default='')
+    model = models.TextField(db_column="model", primary_key=True, db_default='')
+    grade = models.TextField(db_column="grade", primary_key=True, db_default='')
+    spec = models.TextField(db_column="spec", primary_key=True, db_default='')
+    sieve = models.TextField(db_column="sieve", primary_key=True, db_default='')
     remark = models.TextField(db_column="remark", null=True)
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    # 无 tenant_id（2026-11-09 人裁 tech_req 归全局共享——nextjs R6-3 同语义；
-    # 2026-11-18 账 11 追补摘除，DB 无此列）
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
 
     class Meta:
         managed = False
-        db_table = "inspection_technical_requirements"
+        db_table = 'inspection_technical_requirements'
 
 
 class SampleReceipts(models.Model):
@@ -407,7 +394,8 @@ class SampleReceipts(models.Model):
     judgment_basis = models.JSONField(db_column="judgment_basis", null=True)
     testing_basis = models.JSONField(db_column="testing_basis", null=True)
     test_parameters = models.JSONField(db_column="test_parameters", null=True)
-    flow_status = models.TextField(db_column="flow_status", db_default="receiving")
+    ext = models.JSONField(db_column="ext", db_default=dict)
+    flow_status = models.TextField(db_column="flow_status", db_default='receiving')
     flow_history = models.JSONField(db_column="flow_history", db_default=list)
     last_submitted_by = models.TextField(db_column="last_submitted_by", null=True)
     assignee_id = models.TextField(db_column="assignee_id", null=True)
@@ -418,14 +406,14 @@ class SampleReceipts(models.Model):
     conclusion = models.TextField(db_column="conclusion", null=True)
     result = models.TextField(db_column="result", null=True)
     issued_at = models.DateTimeField(db_column="issued_at", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
-    ext = models.JSONField(db_column="ext", db_default=dict)
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    tenant_id = models.TextField(db_column="tenant_id")
+    retest_mode = models.TextField(db_column="retest_mode", db_default='none')
 
     class Meta:
         managed = False
-        db_table = "sample_receipts"
+        db_table = 'sample_receipts'
 
 
 class Samples(models.Model):
@@ -445,17 +433,15 @@ class Samples(models.Model):
     supply_unit = models.TextField(db_column="supply_unit", null=True)
     arrival_date = models.TextField(db_column="arrival_date", null=True)
     sampling_date = models.TextField(db_column="sampling_date", null=True)
-    curing_condition = models.TextField(db_column="curing_condition", null=True)
-    age = models.TextField(db_column="age", null=True)
     ext = models.JSONField(db_column="ext", db_default=dict)
     remark = models.TextField(db_column="remark", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    tenant_id = models.TextField(db_column="tenant_id")
 
     class Meta:
         managed = False
-        db_table = "samples"
+        db_table = 'samples'
 
 
 class TestRecords(models.Model):
@@ -463,14 +449,15 @@ class TestRecords(models.Model):
     sample_id = models.TextField(db_column="sample_id")
     parameter_code = models.TextField(db_column="parameter_code")
     standard_code = models.TextField(db_column="standard_code", null=True)
-    requirement_code = models.TextField(db_column="requirement_code", null=True)
     requirement = models.TextField(db_column="requirement")
     result = models.TextField(db_column="result")
     verdict = models.TextField(db_column="verdict", null=True)
-    created_at = models.TextField(db_column="created_at", db_default="")
-    updated_at = models.TextField(db_column="updated_at", db_default="")
-    tenant_id = models.TextField(db_column="tenant_id", db_default="")
+    created_at = models.DateTimeField(db_column="created_at", db_default=Now())
+    updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    tenant_id = models.TextField(db_column="tenant_id")
+    ext = models.JSONField(db_column="ext", db_default=dict)
 
     class Meta:
         managed = False
-        db_table = "test_records"
+        db_table = 'test_records'
+

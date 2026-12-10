@@ -119,10 +119,18 @@ def _specialty_dto(r: Any) -> dict[str, Any]:
 
 
 def _object_dto(r: Any) -> dict[str, Any]:
+    # inspectionSpecialtyCode 链表承接（2026-11-09 六裁定 #5：objects 直挂列退役，
+    # junction 为唯一真源；lab-go specialtyOf 同款——junction 首行 specialty code
+    # 升序 pluck，无挂链行 → ""（None 剔除口径）。
+    link = (
+        InspectionSpecialtyObjects.objects.filter(inspection_object_code=r.code)
+        .order_by("inspection_specialty_code")
+        .first()
+    )
     return _clean(
         {
             "code": r.code,
-            "inspectionSpecialtyCode": r.inspection_specialty_code,
+            "inspectionSpecialtyCode": (link.inspection_specialty_code if link is not None else ""),
             "sourceProjectNo": r.source_project_no,
             "sourceProjectName": r.source_project_name,
             "name": r.name,
@@ -137,14 +145,12 @@ def _object_dto(r: Any) -> dict[str, Any]:
 
 
 def _parameter_dto(r: Any) -> dict[str, Any]:
+    # raw_name/canonical_name/method_text/aliases 已随 shared migration 0013 摘列
+    # （DTO 不携带——go dtoParameter / rails InspectionDictionary::Parameters 镜像）
     return _clean(
         {
             "code": r.code,
             "name": r.name,
-            "rawName": r.raw_name,
-            "canonicalName": r.canonical_name,
-            "methodText": r.method_text,
-            "aliases": list(r.aliases or []),
             "unit": r.unit,
             "sourceType": r.source_type,
             "sortOrder": r.sort_order,
@@ -275,14 +281,17 @@ def list_objects(request: Request) -> Response:
     keyword = request.GET.get("keyword")
     specialty_code = request.GET.get("inspectionSpecialtyCode")
     rows = sorted(InspectionObjects.objects.all(), key=lambda r: (r.sort_order, r.code))
+    if specialty_code:
+        # 2026-11-09 六裁定 #5：直挂列退役，专项过滤走 junction 值匹配（go/rails pluck 同款）
+        codes = set(
+            InspectionSpecialtyObjects.objects.filter(
+                inspection_specialty_code=specialty_code
+            ).values_list("inspection_object_code", flat=True)
+        )
+        rows = [r for r in rows if r.code in codes]
     return Response(
         _page(
-            [
-                _object_dto(r)
-                for r in rows
-                if (specialty_code is None or r.inspection_specialty_code == specialty_code)
-                and keyword_hit(keyword, r.code, r.name)
-            ],
+            [_object_dto(r) for r in rows if keyword_hit(keyword, r.code, r.name)],
             _query_int(request, "page"),
             _query_int(request, "pageSize"),
         )
@@ -297,7 +306,6 @@ def create_object(request: Request) -> Response:
         body,
         ("code", "inspectionSpecialtyCode", "sourceProjectNo", "sourceProjectName", "name"),
         {
-            "inspection_specialty_code": body.get("inspectionSpecialtyCode"),
             "source_project_no": body.get("sourceProjectNo"),
             "source_project_name": body.get("sourceProjectName"),
             "name": body.get("name"),
@@ -323,7 +331,6 @@ def update_object(request: Request, code: str) -> Response:
         row,
         _body(request),
         {
-            "inspectionSpecialtyCode": "inspection_specialty_code",
             "sourceProjectNo": "source_project_no",
             "sourceProjectName": "source_project_name",
             "name": "name",
@@ -373,16 +380,13 @@ def list_parameters(request: Request) -> Response:
 def create_parameter(request: Request) -> Response:
     require_login(request)
     body = _body(request)
+    # 0013 摘列后无 rawName/canonicalName/aliases 缺省面（go CreateParameterInput 镜像）
     _entity_create(
         InspectionParameters,
         body,
-        ("code", "name", "rawName", "canonicalName"),
+        ("code", "name"),
         {
             "name": body.get("name"),
-            "raw_name": body.get("rawName"),
-            "canonical_name": body.get("canonicalName"),
-            "method_text": body.get("methodText"),
-            "aliases": [] if body.get("aliases") is None else body["aliases"],
             "unit": body.get("unit"),
             "source_type": (
                 "official" if body.get("sourceType") is None else str(body["sourceType"])
@@ -401,10 +405,6 @@ def update_parameter(request: Request, code: str) -> Response:
         _body(request),
         {
             "name": "name",
-            "rawName": "raw_name",
-            "canonicalName": "canonical_name",
-            "methodText": "method_text",
-            "aliases": "aliases",
             "unit": "unit",
             "sourceType": "source_type",
             "sortOrder": "sort_order",

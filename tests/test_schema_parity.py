@@ -14,6 +14,7 @@ from django.db.models import (
     BooleanField,
     DateField,
     DateTimeField,
+    DecimalField,
     IntegerField,
     JSONField,
     Model,
@@ -49,6 +50,7 @@ UDT_TO_FIELD: dict[str, type] = {
     "date": DateField,
     "timestamp": DateTimeField,
     "timestamptz": DateTimeField,
+    "numeric": DecimalField,
 }
 
 
@@ -120,8 +122,13 @@ def test_columns_type_nullability_default_parity() -> None:
             fields[col] = f
         cols = _columns(table)
         assert {c[0] for c in cols} == set(fields), (
-            f"{table}: 列集漂移 db={sorted(c[0] for c in cols)} model={sorted(fields)}"
+            f"{table}: 列集/nullability/pk 漂移 db={sorted(c[0] for c in cols)} "
+            f"model={sorted(fields)}"
         )
+        # 无 DB PK 约束表（inspection_param_interface_links：pil_scope_unique 四列
+        # NULLS NOT DISTINCT 均唯一，2026-11-30 RN-103 人批形状）——生成器落「逻辑 pk」
+        # （首列）供 Django ORM 元数据用，不代表 DB 约束；本测试对无 PK 表跳过 pk 断言。
+        table_has_pk = any(c[4] for c in cols)
         for col, udt, nullable, default, is_pk in cols:
             f = fields[col]
             expected_cls = UDT_TO_FIELD.get(udt)
@@ -130,10 +137,14 @@ def test_columns_type_nullability_default_parity() -> None:
                 f"{table}.{col}: udt={udt} 期望 {expected_cls.__name__}，实为 {type(f).__name__}"
             )
             assert f.null == nullable, f"{table}.{col}: nullable 漂移 db={nullable} model={f.null}"
-            assert f.primary_key == is_pk, f"{table}.{col}: pk 漂移 db={is_pk}"
-            # has_default() 只看 python default；db_default（PG 侧默认，家族口径）要单独查
+            if table_has_pk:
+                assert f.primary_key == is_pk, f"{table}.{col}: pk 漂移 db={is_pk}"
+            # has_default() 只看 python default；db_default（PG 侧默认，家族口径）要单独查；
+            # pk 视为有默认（自增/标识）——仅限有 DB PK 约束的表（逻辑 pk 表除外）
             has_default = (
-                f.default is not NOT_PROVIDED or f.db_default is not NOT_PROVIDED or f.primary_key
+                f.default is not NOT_PROVIDED
+                or f.db_default is not NOT_PROVIDED
+                or (table_has_pk and f.primary_key)
             )
             assert has_default == (default is not None or is_pk), (
                 f"{table}.{col}: 默认值漂移 db={default!r} model_default={f.default!r} "

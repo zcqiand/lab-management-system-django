@@ -1,16 +1,18 @@
 """T9 技术要求域 red-first：复合三键 CRUD 5 op（M06.F06.I01-I05）。
 
 语义镜像 rails TechnicalRequirementService / TechnicalRequirementFields
-（lab-springboot 镜像；tenant-scoped，复合主键 object × parameter × standard）：
-- list：4 过滤（object/parameter/standard/verificationStatus）+ tenant 收口；
+（lab-springboot 镜像；2026-11-09 人裁 tech_req 归全局共享无租户列，
+V020 变体列 brand/model/spec/grade/sieve '' 哨兵进 9 列 PK，三键 API=
+精确命中变体族 '' 行）：
+- list：4 过滤（object/parameter/standard/verificationStatus），全局无租户收口；
   order (sort_order, object, parameter, standard)；**裸数组**（无分页信封）
 - create：三键任一缺失 400（'inspectionObjectCode/inspectionParameterCode/
-  judgmentStandardCode are required'）；**create=JPA merge**（同三键+同租户
-  覆盖整行含 createdAt）；枚举缺省 valueType=numeric / comparison=≥ /
+  judgmentStandardCode are required'）；**create=JPA merge**（同 8 键覆盖
+  整行含 createdAt）；枚举缺省 valueType=numeric / comparison=≥ /
   judgmentMode=manual / verificationStatus=draft（`body[k] || default`）；
-  NULLABLE 15 键直透；sortOrder 默认 0
+  NULLABLE 10 键直透；sortOrder 默认 0
 - update：全字段跳 None；updated_at 恒刷；delete miss→404
-- 隔离：他人租户行 miss → 404 境外不可见
+- 全局共享：任意认证 token 同行可见（无租户隔离面）
 - DTO：NON_NULL 递归剔 None 键
 - FK：三键列全带 DB FK —— 测试自备父字典行（T3 同款真 API 造数 + 唯一 token）
 """
@@ -86,11 +88,11 @@ def make_parents() -> tuple[str, str, str]:
 
 
 def tr_payload(obj: str, param: str, std: str, **overrides: object) -> dict:
+    # conditions 不进默认载荷：0016 起入 PK 变体族，缺省=族行（''）才可经三键 API 命中
     body = {
         "inspectionObjectCode": obj,
         "inspectionParameterCode": param,
         "judgmentStandardCode": std,
-        "conditions": "标准养护 28d",
         "targetValue": "25.0",
         "unit": "MPa",
     }
@@ -107,16 +109,17 @@ def test_tr_create_required_defaults_merge() -> None:
     assert r.status_code == 200, r.content
     body = r.json()
     assert body["inspectionObjectCode"] == obj
-    assert body["tenantId"] == "TENANT-001"
+    assert "tenantId" not in body  # 2026-11-09 人裁：tech_req 全局共享无租户列
     assert body["valueType"] == "numeric"  # 枚举缺省
     assert body["comparison"] == "≥"
     assert body["judgmentMode"] == "manual"
     assert body["verificationStatus"] == "draft"
     assert body["sortOrder"] == 0
     assert body["targetValue"] == "25.0"
+    assert body["conditions"] == ""  # 0016：PK 第 4 键 nil 归一 ''（族行）
     assert "minValue" not in body  # NULLABLE 直透 None → NON_NULL 剔键
     first_created = body["createdAt"]
-    # merge：同三键+同租户覆盖整行（enum/nullable 刷新，未传键抹掉）
+    # merge：同三键命中族行（六变体全 ''）→ 覆盖非 PK 载荷（enum/nullable 刷新）
     time.sleep(0.01)
     r = c.post(
         "/api/technical-requirements",
@@ -136,7 +139,8 @@ def test_tr_create_required_defaults_merge() -> None:
     body2 = r.json()
     assert body2["valueType"] == "string"
     assert body2["verificationStatus"] == "reviewed"
-    assert "conditions" not in body2  # merge 覆盖 None → 键缺席
+    assert body2["conditions"] == ""  # 族键归一 '' 不动
+    assert "targetValue" not in body2  # merge 覆盖 None → 键缺席
     assert body2["createdAt"] != first_created  # merge 恒刷 createdAt
     # 三键任一缺失 400
     assert c.post("/api/technical-requirements", {}, format="json").status_code == 400
@@ -231,10 +235,10 @@ def test_tr_get_update_delete_tenant_isolation() -> None:
     body = r.json()
     assert body["verificationStatus"] == "verified"
     assert body["targetValue"] == "26.5"
-    assert body["conditions"] == "标准养护 28d"  # 未传保留
+    assert body["conditions"] == ""  # 族键不可经 PUT patch（0016 PK 成员）
     assert body["updatedAt"] != created["createdAt"]
-    # 他人租户行境外不可见（隔离 miss → 404）
-    assert client("TENANT-002").get(path).status_code == 404
+    # 全局共享：他人 token 同行可见（无租户隔离面，2026-11-09 人裁）
+    assert client("TENANT-002").get(path).json()["targetValue"] == "26.5"
     assert c.delete(path).status_code == 204
     assert c.get(path).status_code == 404
     assert c.delete(path).status_code == 404

@@ -6,7 +6,7 @@ ReportNameJunctions 逐条镜像（平台级字典无 tenant_id；junction 复�
 - create：code/name 必填 400；**create=JPA merge**（同 code 覆盖整行含
   createdAt——rails 2026-09-29 live 共库对拍实锤，码表 overwrite 裁定同族）
 - update：truthy 族跳 None；updated_at 恒刷；delete miss→404
-- DTO：extFields 非 list 回退 []（响应恒数组）；NON_NULL 剔 None
+- DTO：extFields 已随 2026-11-10 人裁摘除（schema 驱动表单取代静态清单）；NON_NULL 剔 None
 - junction ×3：POST=upsert 恒 204（standard junction role 入 PK）；DELETE=幂等
   no-op 204；GET=短信封 page=1/pageSize=len（三组 GET 均契约豁免辅助端点）
 """
@@ -40,7 +40,6 @@ FIELDS = (
     "fullName",
     "templatePath",
     "summaryName",
-    "extFields",
     "description",
     "sortOrder",
 )
@@ -83,7 +82,6 @@ def _dto(row: InspectionReportNames) -> dict[str, Any]:
             "fullName": row.full_name,
             "templatePath": row.template_path,
             "summaryName": row.summary_name,
-            "extFields": row.ext_fields if isinstance(row.ext_fields, list) else [],
             "description": row.description,
             "sortOrder": row.sort_order,
             "createdAt": row.created_at,
@@ -125,7 +123,6 @@ def create(body: dict[str, Any]) -> dict[str, Any]:
         "full_name": body.get("fullName"),
         "template_path": body.get("templatePath"),
         "summary_name": body.get("summaryName"),
-        "ext_fields": body.get("extFields"),
         "description": body.get("description"),
         "sort_order": body.get("sortOrder") or 0,
         "created_at": now,

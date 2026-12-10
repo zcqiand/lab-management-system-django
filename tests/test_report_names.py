@@ -9,7 +9,7 @@
   overwrite 裁定同族）；sortOrder 默认 0
 - update：字段级判定（truthy 族跳 None；sortOrder 同）；updated_at 恒刷
 - delete miss → 404 "ReportName not found: {code}"
-- DTO：extFields 非 list 回退 []（响应恒数组）；NON_NULL 剔 None
+- DTO：extFields 已随 2026-11-10 人裁摘除（schema 驱动表单取代静态清单）；NON_NULL 剔 None
 - junction ×3：POST=upsert 恒 204（standard junction role 入 PK）；DELETE=幂等
   no-op 204（rails `&.destroy!`）；GET=短信封 page=1/pageSize=len + query 过滤
   （三组 GET 均为契约豁免辅助端点不挂 ID）
@@ -57,16 +57,14 @@ def rn_payload(**overrides: str | list | int) -> dict:
 @pytest.mark.fn("M06.F07.I03")
 def test_create_rn_required_merge_defaults() -> None:
     c = client()
-    r = c.post(
-        "/api/report-names", rn_payload(extFields=[{"key": "壁厚", "type": "text"}]), format="json"
-    )
+    r = c.post("/api/report-names", rn_payload(), format="json")
     assert r.status_code == 200, r.content
     body = r.json()
     code = body["code"]
     assert body["name"] == f"{TOKEN} 报告"
-    assert body["extFields"] == [{"key": "壁厚", "type": "text"}]
+    assert "extFields" not in body  # 2026-11-10 人裁摘除：schema 驱动表单取代静态清单
     assert body["sortOrder"] == 0  # 默认 0
-    # create=merge：同 code 覆盖整行（name/extFields 刷新，createdAt 恒 now）
+    # create=merge：同 code 覆盖整行（name 刷新，createdAt 恒 now）
     first_created = body["createdAt"]
     time.sleep(0.01)
     r = c.post(
@@ -78,7 +76,6 @@ def test_create_rn_required_merge_defaults() -> None:
     body2 = r.json()
     assert body2["name"] == "覆写名"
     assert body2["sortOrder"] == 7
-    assert body2["extFields"] == []  # merge 覆盖：未传 extFields → None → [] 回退
     assert body2["createdAt"] != first_created  # merge 恒刷 createdAt（rails save=merge 镜像）
     # code/name 必填 400
     assert c.post("/api/report-names", {"code": "x"}, format="json").status_code == 400

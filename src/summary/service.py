@@ -132,10 +132,18 @@ def _qualified_rate_by_material(
 
 def _today_test_count(receipts: list[SampleReceipts]) -> int:
     today = datetime.now(UTC).strftime("%Y-%m-%d")
+
+    def _as_day(value: object) -> str:
+        # created_at 是 DateTimeField（timestamptz，DB-First 再生后）；test_start_date
+        # 是 text 列（本机日历日）。同钟取 UTC（2026-10-21 SummaryApiTest 实证同款口径）。
+        if isinstance(value, datetime):
+            return value.strftime("%Y-%m-%d")
+        return str(value or "")
+
     return sum(
         1
         for r in receipts
-        if (r.created_at or "").startswith(today) or (r.test_start_date or "").startswith(today)
+        if _as_day(r.created_at).startswith(today) or _as_day(r.test_start_date).startswith(today)
     )
 
 
