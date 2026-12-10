@@ -48,6 +48,10 @@
     尚无 IdP 面——REQ-2026-028 仅 tenants 切片——同栈匹配暂不可用；IdP 面落位后翻回）
   - pyproject/Dockerfile 补 PyJWT==2.15.0 / psycopg2-binary / httpx / pydantic 主依赖
     声明（本地 anaconda 掩盖、CI fresh 环境即炸——saas-django run 48453022714 同族）；
+    ci.yml 安装清单同批补 httpx/pydantic（run 48460282746 mypy import-not-found 实锤：
+    pyproject/Dockerfile 补了、CI 显式 pip install 清单漏了=同一坑第三处 面）；
+    冒烟探针 grep `'"status":"ok"'` → `'"status": *"ok"'`（django /health 回带空格
+    JSON，紧凑形状永不命中=60s 超时假红，saas-django run 48460335460 同批实锤）；
     .gitignore 补 .env.production；tag `v0.1.0-20261210` 首航。
 
 - fix(tech-req): tech_req 摘除租户面——平台级编目无租户列（账 11 追补，2026-11-18 CT live
