@@ -1,6 +1,6 @@
 # 実験室管理 Django 版
 
-[简体中文](README.md) | [繁體中文](README.zh-TW.md) | [English](README.en.md) | 日本語
+[English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語
 
 実験室管理 Django 版（`lab-management-system-django`）——システムの位置づけを一文で（未定）。
 
