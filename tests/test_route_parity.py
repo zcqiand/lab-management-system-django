@@ -18,9 +18,8 @@ MANIFEST = json.loads(
 )
 
 # 本切片（REQ-2026-030 contracts + T2 auth 域，REQ-2026-035）：契约路径 -> 功能子项
-# T9 复合主键路径模板（行宽 100 内复用）
-_CM = "{inspectionObjectCode}/{inspectionParameterCode}"
-_TR = "{inspectionObjectCode}/{inspectionParameterCode}/{judgmentStandardCode}"
+# REQ-2026-044 批②（ADR-0061 2026-12-13 人裁）：M06/M04 接口面摘除——T3-T9 与
+# T4 码表域随 shared 契约收敛 rules 仓，本切片同步摘除（原 T7/T8/T9/T4/T3 块）。
 SLICE = {
     "GET /api/contracts": "M02.F01.I01",
     "POST /api/contracts": "M02.F01.I03",
@@ -66,88 +65,10 @@ SLICE = {
     "PUT /api/test-records/{id}": "M03.F03.I09",
     "DELETE /api/test-records/{id}": "M03.F03.I10",
     "PATCH /api/test-records/{id}/verdict": "M03.F03.I11",
-    # T7 参数界面域 8 op（CRUD 5 + link/unlink/list-links；unlink 锚 M06.F03.I07）
-    "GET /api/param-interfaces": "M06.F08.I01",
-    "POST /api/param-interfaces": "M06.F08.I03",
-    "GET /api/param-interfaces/{code}": "M06.F08.I02",
-    "PUT /api/param-interfaces/{code}": "M06.F08.I04",
-    "DELETE /api/param-interfaces/{code}": "M06.F08.I05",
-    "POST /api/param-interfaces/links": "M06.F08.I06",
-    "DELETE /api/param-interfaces/links": "M06.F03.I07",
-    # GET /api/param-interfaces/links 为契约豁免辅助端点（.tsp 注记 _exempt §2）不挂 ID
-    # T8 报告名称域 14 op（CRUD 5 + 3 组 junction link/unlink；3 组 GET links 豁免不挂 ID）
-    "GET /api/report-names": "M06.F07.I01",
-    "POST /api/report-names": "M06.F07.I03",
-    "GET /api/report-names/{code}": "M06.F07.I02",
-    "PUT /api/report-names/{code}": "M06.F07.I04",
-    "DELETE /api/report-names/{code}": "M06.F07.I05",
-    "POST /api/report-names/links/object": "M06.F07.I06",
-    "DELETE /api/report-names/links/object": "M06.F04.I05",
-    "POST /api/report-names/links/standard": "M06.F07.I07",
-    "DELETE /api/report-names/links/standard": "M06.F04.I07",
-    "POST /api/report-names/links/parameter": "M06.F07.I08",
-    "DELETE /api/report-names/links/parameter": "M06.F04.I06",
-    # T9 计算方法域 5 op（复合双键；list 裸数组）+ 技术要求域 5 op（复合三键 tenant 收口）
-    "GET /api/calculation-methods": "M06.F05.I01",
-    "POST /api/calculation-methods": "M06.F05.I03",
-    f"GET /api/calculation-methods/{_CM}": "M06.F05.I02",
-    f"PUT /api/calculation-methods/{_CM}": "M06.F05.I04",
-    f"DELETE /api/calculation-methods/{_CM}": "M06.F05.I05",
-    "GET /api/technical-requirements": "M06.F06.I01",
-    "POST /api/technical-requirements": "M06.F06.I03",
-    f"GET /api/technical-requirements/{_TR}": "M06.F06.I02",
-    f"PUT /api/technical-requirements/{_TR}": "M06.F06.I04",
-    f"DELETE /api/technical-requirements/{_TR}": "M06.F06.I05",
     # T10 报告汇总/仪表盘 2 op + _frontend-bind 占位端点（go 同款锚定已上线 ID）
     "GET /api/summary": "M05.F01.I01",
     "GET /api/summary/stats": "M05.F01.I06",
     "GET /api/_frontend-bind/snapshot": "M03.F01.I02",
-    # T4 基础数据码表域 16 op（4 实体同构 CRUD）
-    "GET /api/catalog/brands": "M04.F09.I01",
-    "POST /api/catalog/brands": "M04.F09.I02",
-    "PUT /api/catalog/brands/{code}": "M04.F09.I03",
-    "DELETE /api/catalog/brands/{code}": "M04.F09.I04",
-    "GET /api/catalog/grades": "M04.F08.I01",
-    "POST /api/catalog/grades": "M04.F08.I02",
-    "PUT /api/catalog/grades/{code}": "M04.F08.I03",
-    "DELETE /api/catalog/grades/{code}": "M04.F08.I04",
-    "GET /api/catalog/models": "M04.F06.I01",
-    "POST /api/catalog/models": "M04.F06.I02",
-    "PUT /api/catalog/models/{code}": "M04.F06.I03",
-    "DELETE /api/catalog/models/{code}": "M04.F06.I04",
-    "GET /api/catalog/specs": "M04.F07.I01",
-    "POST /api/catalog/specs": "M04.F07.I02",
-    "PUT /api/catalog/specs/{code}": "M04.F07.I03",
-    "DELETE /api/catalog/specs/{code}": "M04.F07.I04",
-    # T3 检测字典域 28 op（shared function-tree 现行锚，lab-go REQ-2026-004 同款）
-    "GET /api/inspection/specialties": "M06.F01.I01",
-    "POST /api/inspection/specialties": "M06.F01.I02",
-    "PUT /api/inspection/specialties/{code}": "M06.F01.I03",
-    "DELETE /api/inspection/specialties/{code}": "M06.F01.I04",
-    "GET /api/inspection/objects": "M06.F02.I01",
-    "POST /api/inspection/objects": "M06.F02.I02",
-    "PUT /api/inspection/objects/{code}": "M06.F02.I03",
-    "DELETE /api/inspection/objects/{code}": "M06.F02.I04",
-    "GET /api/inspection/parameters": "M06.F03.I01",
-    "POST /api/inspection/parameters": "M06.F03.I02",
-    "PUT /api/inspection/parameters/{code}": "M06.F03.I03",
-    "DELETE /api/inspection/parameters/{code}": "M06.F03.I04",
-    "GET /api/inspection/standards": "M06.F04.I01",
-    "POST /api/inspection/standards": "M06.F04.I02",
-    "PUT /api/inspection/standards/{code}": "M06.F04.I03",
-    "DELETE /api/inspection/standards/{code}": "M06.F04.I04",
-    "POST /api/inspection/links/specialty-object": "M06.F02.I05",
-    "DELETE /api/inspection/links/specialty-object": "M06.F02.I06",
-    "GET /api/inspection/links/specialty-object": "M06.F02.I09",
-    "POST /api/inspection/links/object-parameter": "M06.F02.I07",
-    "DELETE /api/inspection/links/object-parameter": "M06.F02.I08",
-    "GET /api/inspection/links/object-parameter": "M06.F02.I10",
-    "POST /api/inspection/links/object-standard": "M06.F01.I05",
-    "DELETE /api/inspection/links/object-standard": "M06.F01.I06",
-    "GET /api/inspection/links/object-standard": "M06.F01.I07",
-    "POST /api/inspection/links/standard-parameter": "M06.F03.I05",
-    "DELETE /api/inspection/links/standard-parameter": "M06.F03.I06",
-    "GET /api/inspection/links/standard-parameter": "M06.F03.I08",
 }
 
 

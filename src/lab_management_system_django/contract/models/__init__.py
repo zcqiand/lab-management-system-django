@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -84,73 +83,6 @@ class BackendId(StrEnum):
     aspnetcore = 'aspnetcore'
 
 
-class Code(StrEnum):
-    FORMULA_PARSE_ERROR = 'FORMULA_PARSE_ERROR'
-    CONTEXT_KEY_MISSING = 'CONTEXT_KEY_MISSING'
-    DIVIDE_BY_ZERO = 'DIVIDE_BY_ZERO'
-    NEGATIVE_RESULT = 'NEGATIVE_RESULT'
-
-
-class CalcError(BaseModel):
-    code: Code
-    position: int | None = Field(None, description='语法错位置（FORMULA_PARSE_ERROR 专用）')
-    message: str
-    group: int | None = Field(None, description='试件组序（逐组错误专用）')
-
-
-class CalcEvaluationResult(BaseModel):
-    strengths: list[float] = Field(..., description='逐组结果；无效组 = null（非 0，不兜 0）')
-    mean: float = Field(..., description='有效组全精度均值；无有效组 = null（引擎不修约，展示口径归调用侧）')
-    errors: list[CalcError]
-    verdict: str = Field(
-        ...,
-        description='"合格" | "不合格" | ""（mean null / techReq 缺失 / comparison 不命中 → ""）',
-    )
-
-
-class CalcSampleContext(BaseModel):
-    """
-    样品属性上下文（techReq 过滤维度；键缺失/空=该维度不过滤）
-    """
-
-    brand: str | None = None
-    grade: str | None = None
-    spec: str | None = None
-    model: str | None = None
-
-
-class CalculationAlgorithmType(StrEnum):
-    """
-    计算算法类型
-    """
-
-    simple_avg = 'simple_avg'
-    compressive_strength = 'compressive_strength'
-    flexural_strength = 'flexural_strength'
-    steel_tensile = 'steel_tensile'
-    formula = 'formula'
-    manual = 'manual'
-    auto_calc_ratio = 'auto_calc_ratio'
-
-
-class CalculationMethod(BaseModel):
-    """
-    检测对象 × 检测参数的计算方法（复合主键 inspectionObjectCode + inspectionParameterCode）
-    """
-
-    inspectionObjectCode: str = Field(..., description='检测对象 code（复合主键之一）')
-    inspectionParameterCode: str = Field(..., description='检测参数 code（复合主键之一）')
-    testingStandardCode: str | None = Field(None, description='检测依据标准 code（选行键之一，可空）')
-    algorithmType: CalculationAlgorithmType = Field(..., description='算法类型')
-    formula: str | None = Field(None, description='公式表达式（algorithmType=formula 时使用）')
-    conditions: str | None = Field(None, description='适用条件（判定该计算方法是否命中的守卫表达式）')
-    roundingRule: str | None = Field(None, description='修约规则（展示/判定前的数值修约口径）')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
 class ContractStatus(StrEnum):
     """
     合同状态
@@ -158,34 +90,6 @@ class ContractStatus(StrEnum):
 
     active = 'active'
     archived = 'archived'
-
-
-class CreateCalculationMethodRequest(BaseModel):
-    """
-    创建计算方法请求（复合主键两键必填；algorithmType 缺省由服务端定）
-    """
-
-    inspectionObjectCode: str
-    inspectionParameterCode: str
-    testingStandardCode: str | None = None
-    algorithmType: CalculationAlgorithmType | None = None
-    formula: str | None = None
-    conditions: str | None = None
-    roundingRule: str | None = None
-    remark: str | None = None
-    sortOrder: int | None = None
-
-
-class CreateCatalogEntryRequest(BaseModel):
-    """
-    四码表通用创建请求（brand/model/spec/grade 四表同构复用）
-    """
-
-    code: str
-    inspectionObjectCode: str | None = None
-    name: str
-    remark: str | None = None
-    sortOrder: int | None = None
 
 
 class CreateContractRequest(BaseModel):
@@ -210,73 +114,6 @@ class CreateContractRequest(BaseModel):
     contactPhone: str | None = None
     entrustedDate: str | None = None
     status: ContractStatus | None = None
-
-
-class CreateInspectionObjectRequest(BaseModel):
-    """
-    创建检测项目请求（字段语义同 InspectionObject 实体）
-    """
-
-    code: str
-    inspectionSpecialtyCode: str
-    sourceProjectNo: str
-    sourceProjectName: str
-    name: str
-    isOptionalForQualification: bool | None = None
-    isOfficial: bool | None = None
-    enabled: bool | None = None
-    sortOrder: int | None = None
-
-
-class CreateInspectionReportNameRequest(BaseModel):
-    """
-    创建报告名称请求（字段语义同 InspectionReportName 实体）
-    """
-
-    code: str
-    name: str
-    fullName: str | None = None
-    templatePath: str | None = None
-    summaryName: str | None = None
-    description: str | None = None
-    sortOrder: int | None = None
-
-
-class CreateInspectionSpecialtyRequest(BaseModel):
-    """
-    创建检测专项请求（字段语义同 InspectionSpecialty 实体）
-    """
-
-    code: str
-    officialNo: str
-    name: str
-    isOfficial: bool | None = None
-    enabled: bool | None = None
-    sortOrder: int | None = None
-
-
-class CreateParamInterfaceRequest(BaseModel):
-    """
-    创建参数界面请求（字段语义同 ParamInterface 实体）
-    """
-
-    code: str
-    name: str | None = None
-    description: str | None = None
-    version: int | None = None
-    config: dict[str, Any] | None = None
-
-
-class CreateReportNameInterfaceRequest(BaseModel):
-    """
-    创建报告名称界面请求（字段语义同 ReportNameInterface 实体）
-    """
-
-    code: str
-    name: str | None = None
-    description: str | None = None
-    version: int | None = None
-    config: dict[str, Any] | None = None
 
 
 class CreateSampleRequest(BaseModel):
@@ -387,149 +224,6 @@ class FlowStatus(StrEnum):
     completed = 'completed'
 
 
-class InspectionBrand(BaseModel):
-    """
-    品牌码表（M04 四码表之一）
-    """
-
-    code: str = Field(..., description='品牌 code（主键）')
-    inspectionObjectCode: str | None = Field(
-        None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
-    )
-    name: str = Field(..., description='品牌名称')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionGrade(BaseModel):
-    """
-    等级码表（M04 四码表之一）
-    """
-
-    code: str = Field(..., description='等级 code（主键）')
-    inspectionObjectCode: str | None = Field(
-        None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
-    )
-    name: str = Field(..., description='等级名称')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionModel(BaseModel):
-    """
-    型号码表（M04 四码表之一）
-    """
-
-    code: str = Field(..., description='型号 code（主键）')
-    inspectionObjectCode: str | None = Field(
-        None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
-    )
-    name: str = Field(..., description='型号名称')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionObject(BaseModel):
-    """
-    检测项目（挂在专项下，来源标准原文的项目条目）
-    """
-
-    code: str = Field(..., description='项目 code（主键）')
-    inspectionSpecialtyCode: str = Field(
-        ..., description='所属检测专项 code（逻辑 FK → inspection_specialties）'
-    )
-    sourceProjectNo: str = Field(..., description='来源项目编号（标准原文条目号）')
-    sourceProjectName: str = Field(..., description='来源项目名称（标准原文条目名）')
-    name: str = Field(..., description='项目名称')
-    isOptionalForQualification: bool = Field(..., description='是否资质可选项目')
-    isOfficial: bool = Field(..., description='是否官方项目')
-    enabled: bool = Field(..., description='是否启用')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionParameterSourceType(StrEnum):
-    """
-    检测参数来源类型
-    """
-
-    official = 'official'
-    custom = 'custom'
-
-
-class InspectionReportName(BaseModel):
-    """
-    报告名称（检测报告模板的字典条目，接样单 categoryCode 引用）
-    """
-
-    code: str = Field(..., description='报告名称 code（主键）')
-    name: str = Field(..., description='报告名称简称')
-    fullName: str | None = Field(None, description='报告全称')
-    templatePath: str | None = Field(None, description='报告模板路径')
-    summaryName: str | None = Field(None, description='汇总表用名称')
-    description: str | None = Field(None, description='描述')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionSpec(BaseModel):
-    """
-    规格码表（M04 四码表之一）
-    """
-
-    code: str = Field(..., description='规格 code（主键）')
-    inspectionObjectCode: str | None = Field(
-        None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
-    )
-    name: str = Field(..., description='规格名称')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionSpecialty(BaseModel):
-    """
-    检测专项（能力字典顶层分类）
-    """
-
-    code: str = Field(..., description='专项 code（主键）')
-    officialNo: str = Field(..., description='官方编号（资质认定证书附表编号等）')
-    name: str = Field(..., description='专项名称')
-    isOfficial: bool = Field(..., description='是否官方专项')
-    enabled: bool = Field(..., description='是否启用')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionStandardRole(StrEnum):
-    """
-    检测标准角色（检测依据 / 判定依据）
-    """
-
-    TESTING = 'TESTING'
-    JUDGMENT = 'JUDGMENT'
-
-
-class InspectionStandardStatus(StrEnum):
-    """
-    检测标准状态
-    """
-
-    active = 'active'
-    superseded = 'superseded'
-    draft = 'draft'
-
-
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -564,61 +258,11 @@ class OAuthResponseType(StrEnum):
     code = 'code'
 
 
-class ObjectReportNameLink(BaseModel):
-    """
-    项目↔报告名称关联行
-    """
-
-    inspectionObjectCode: str = Field(..., description='检测项目 code')
-    reportNameCode: str = Field(..., description='报告名称 code')
-    remark: str | None = Field(None, description='备注')
-
-
-class ObjectStandardLink(BaseModel):
-    """
-    项目↔标准关联行（role 区分检测/判定依据）
-    """
-
-    inspectionObjectCode: str = Field(..., description='检测项目 code')
-    inspectionStandardCode: str = Field(..., description='检测标准 code')
-    role: InspectionStandardRole = Field(..., description='标准角色')
-    remark: str | None = Field(None, description='备注')
-
-
-class ParamInterface(BaseModel):
-    """
-    参数界面（检测参数的动态采集表单定义，schema 驱动）
-    """
-
-    code: str = Field(..., description='界面 code（主键）界面 code（主键）')
-    name: str | None = Field(None, description='界面名称')
-    description: str | None = Field(None, description='描述')
-    version: int = Field(..., description='表单结构版本，结构迭代升级用，服务端管理，缺省 1。')
-    config: dict[str, Any] | None = Field(
-        None, description='表单结构定义（Schema）：{ title?, fields[], computed?, params? }。'
-    )
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class ParamInterfaceLink(BaseModel):
-    """
-    参数↔界面关联行（可选挂报告名称与检测依据）
-    """
-
-    inspectionParameterCode: str = Field(..., description='检测参数 code')
-    paramInterfaceCode: str = Field(..., description='参数界面 code')
-    reportNameCode: str | None = Field(None, description='关联报告名称 code（可空）')
-    inspectionStandardCode: str | None = Field(
-        None, description='绑定的检测依据 code，可空=不限依据。'
-    )
-
-
 class PermissionSet(BaseModel):
     permissions: list[str]
 
 
-class Code1(StrEnum):
+class Code(StrEnum):
     FIELD_SCHEMA_MISMATCH = 'FIELD_SCHEMA_MISMATCH'
 
 
@@ -627,12 +271,12 @@ class PrintFieldSchemaMismatchError(BaseModel):
     字段键对账失败（缺键/多键对称差；400 锁形，附缺失键清单）。
     """
 
-    code: Code1
+    code: Code
     message: str
     missingKeys: list[str] = Field(..., description='缺失键全量清单（fail-fast 先于渲染给全量对账）')
 
 
-class Code2(StrEnum):
+class Code1(StrEnum):
     FORBIDDEN = 'FORBIDDEN'
 
 
@@ -641,7 +285,7 @@ class PrintForbiddenError(BaseModel):
     token 有效但缺 tenant_id claim（requireTenant 短路；403 锁形）。
     """
 
-    code: Code2
+    code: Code1
     message: str
 
 
@@ -670,7 +314,7 @@ class PrintTemplateManifestItem(BaseModel):
     version: int = Field(..., description='模板版本（manifest 声明，≥1）')
 
 
-class Code3(StrEnum):
+class Code2(StrEnum):
     TEMPLATE_NOT_FOUND = 'TEMPLATE_NOT_FOUND'
 
 
@@ -679,7 +323,7 @@ class PrintTemplateNotFoundError(BaseModel):
     未知模板码（render/schema 共用；404 锁形）。
     """
 
-    code: Code3
+    code: Code2
     message: str
 
 
@@ -692,7 +336,7 @@ class PrintTemplateSchema(BaseModel):
     fieldKeys: list[str]
 
 
-class Code4(StrEnum):
+class Code3(StrEnum):
     UNAUTHORIZED = 'UNAUTHORIZED'
 
 
@@ -701,17 +345,8 @@ class PrintUnauthorizedError(BaseModel):
     Bearer 缺失/无效/不可解析（resource server entry point；401 锁形）。
     """
 
-    code: Code4
+    code: Code3
     message: str
-
-
-class QualificationLevel(StrEnum):
-    """
-    资质能力等级（项目-参数关联上标注）
-    """
-
-    QUALIFIED = 'QUALIFIED'
-    RESTRICTED = 'RESTRICTED'
 
 
 class ReceiptResult(StrEnum):
@@ -726,96 +361,6 @@ class ReceiptResult(StrEnum):
 
 class RefreshTokenRequest(BaseModel):
     refreshToken: str
-
-
-class ReportNameInterface(BaseModel):
-    """
-    报告名称级样品扩展属性界面（schema 驱动动态表单，采集数据落 samples.ext）
-    """
-
-    code: str = Field(..., description='界面 code（主键）')
-    name: str | None = Field(None, description='界面名称')
-    description: str | None = Field(None, description='描述')
-    version: int = Field(..., description='表单结构版本，结构迭代升级用，服务端管理，缺省 1。')
-    config: dict[str, Any] | None = Field(
-        None, description='表单结构定义（Schema）：{ title?, fields[], computed?, params? }。'
-    )
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class ReportNameInterfaceLink(BaseModel):
-    """
-    报告名称↔界面关联行
-    """
-
-    reportNameCode: str = Field(..., description='报告名称 code')
-    reportNameInterfaceCode: str = Field(..., description='报告名称界面 code')
-
-
-class ReportNameParameterLink(BaseModel):
-    """
-    报告名称↔参数关联行
-    """
-
-    reportNameCode: str = Field(..., description='报告名称 code')
-    inspectionParameterCode: str = Field(..., description='检测参数 code')
-    remark: str | None = Field(None, description='备注')
-
-
-class ReportNameStandardLink(BaseModel):
-    """
-    报告名称↔标准关联行（role 区分检测/判定依据）
-    """
-
-    reportNameCode: str = Field(..., description='报告名称 code')
-    inspectionStandardCode: str = Field(..., description='检测标准 code')
-    role: InspectionStandardRole = Field(..., description='标准角色')
-    remark: str | None = Field(None, description='备注')
-
-
-class RequirementComparison(StrEnum):
-    """
-    判定比较符
-    """
-
-    field_ = '≥'
-    field__1 = '≤'
-    field__2 = '='
-    range = 'range'
-    eq = 'eq'
-
-
-class RequirementJudgmentMode(StrEnum):
-    """
-    判定模式
-    """
-
-    automatic = 'automatic'
-    manual = 'manual'
-
-
-class RequirementValueType(StrEnum):
-    """
-    技术要求值类型
-    """
-
-    numeric = 'numeric'
-    string = 'string'
-    range = 'range'
-    formula = 'formula'
-    manual = 'manual'
-
-
-class RequirementVerificationStatus(StrEnum):
-    """
-    技术要求核验状态
-    """
-
-    draft = 'draft'
-    reviewed = 'reviewed'
-    verified = 'verified'
-    rejected = 'rejected'
 
 
 class RetestMode(StrEnum):
@@ -858,16 +403,6 @@ class Sample(BaseModel):
     updatedAt: str = Field(..., description='更新时间')
 
 
-class SpecialtyObjectLink(BaseModel):
-    """
-    专项↔项目关联行
-    """
-
-    inspectionSpecialtyCode: str = Field(..., description='检测专项 code')
-    inspectionObjectCode: str = Field(..., description='检测项目 code')
-    remark: str | None = Field(None, description='备注')
-
-
 class SsoCallbackRequest(BaseModel):
     grant_type: OAuthGrantType
     code: str
@@ -878,15 +413,6 @@ class SsoCallbackRequest(BaseModel):
 class SsoRedirect(BaseModel):
     authorizeUrl: str
     state: str
-
-
-class StandardParameterLink(BaseModel):
-    """
-    标准↔参数关联行（该标准下定义的参数）
-    """
-
-    inspectionStandardCode: str = Field(..., description='检测标准 code')
-    inspectionParameterCode: str = Field(..., description='检测参数 code')
 
 
 class SummaryColumn(BaseModel):
@@ -902,40 +428,6 @@ class SummaryData(BaseModel):
 
 class SwitchTenantRequest(BaseModel):
     tenantId: str
-
-
-class TechnicalRequirement(BaseModel):
-    """
-    技术要求（检测对象×参数×判定标准三元组的限值定义，复合主键）
-    """
-
-    inspectionObjectCode: str = Field(..., description='检测对象 code（复合主键之一）')
-    inspectionParameterCode: str = Field(..., description='检测参数 code（复合主键之一）')
-    judgmentStandardCode: str = Field(..., description='判定依据标准 code（复合主键之一）')
-    conditions: str | None = Field(None, description='适用条件（条件表达式，命中才适用本要求）')
-    valueType: RequirementValueType = Field(..., description='值类型')
-    minValue: Decimal | None = Field(
-        None, description='限值下界（numeric/range 用；小数精度见 DB 列定义）'
-    )
-    maxValue: Decimal | None = Field(None, description='限值上界（numeric/range 用）')
-    targetValue: str | None = Field(None, description='目标值（string 型要求的目标文案）')
-    expression: str | None = Field(None, description='求值表达式（formula 型）')
-    unit: str | None = Field(None, description='计量单位')
-    comparison: RequirementComparison = Field(..., description='判定比较符')
-    judgmentMode: RequirementJudgmentMode = Field(..., description='判定模式')
-    verificationStatus: RequirementVerificationStatus = Field(..., description='核验状态')
-    clause: str | None = Field(None, description='标准原文条款号（溯源）')
-    sourcePage: int | None = Field(None, description='标准原文出处页码（溯源）')
-    sourceHash: str | None = Field(None, description='来源语料哈希（导入版本比对）')
-    brand: str | None = Field(None, description='适用品牌（逻辑引用 M04 品牌码表；空=不限）')
-    model: str | None = Field(None, description='适用型号（逻辑引用 M04 型号码表；空=不限）')
-    grade: str | None = Field(None, description='适用等级（逻辑引用 M04 等级码表；空=不限）')
-    spec: str | None = Field(None, description='适用规格（逻辑引用 M04 规格码表；空=不限）')
-    sieve: str | None = Field(None, description='筛孔/筛径等附加维度（如砂筛析）')
-    remark: str | None = Field(None, description='备注')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
 
 
 class TestRecord(BaseModel):
@@ -1007,31 +499,6 @@ class TokenStorageKeys(BaseModel):
     )
 
 
-class UpdateCalculationMethodRequest(BaseModel):
-    """
-    更新计算方法请求（主键两键不可改；仅传字段更新）
-    """
-
-    testingStandardCode: str | None = None
-    algorithmType: CalculationAlgorithmType | None = None
-    formula: str | None = None
-    conditions: str | None = None
-    roundingRule: str | None = None
-    remark: str | None = None
-    sortOrder: int | None = None
-
-
-class UpdateCatalogEntryRequest(BaseModel):
-    """
-    四码表通用更新请求（仅传字段更新；code 主键不可改）
-    """
-
-    inspectionObjectCode: str | None = None
-    name: str | None = None
-    remark: str | None = None
-    sortOrder: int | None = None
-
-
 class UpdateContractRequest(BaseModel):
     """
     更新合同请求（仅传字段更新，未传字段保持不变）
@@ -1054,92 +521,6 @@ class UpdateContractRequest(BaseModel):
     contactPhone: str | None = None
     entrustedDate: str | None = None
     status: ContractStatus | None = None
-
-
-class UpdateInspectionObjectRequest(BaseModel):
-    """
-    更新检测项目请求（仅传字段更新；code 主键不可改）
-    """
-
-    inspectionSpecialtyCode: str | None = None
-    sourceProjectNo: str | None = None
-    sourceProjectName: str | None = None
-    name: str | None = None
-    isOptionalForQualification: bool | None = None
-    isOfficial: bool | None = None
-    enabled: bool | None = None
-    sortOrder: int | None = None
-
-
-class UpdateInspectionParameterRequest(BaseModel):
-    """
-    更新检测参数请求（仅传字段更新；code 主键不可改）
-    """
-
-    name: str | None = None
-    unit: str | None = None
-    sourceType: InspectionParameterSourceType | None = None
-    sortOrder: int | None = None
-
-
-class UpdateInspectionReportNameRequest(BaseModel):
-    """
-    更新报告名称请求（仅传字段更新；code 主键不可改）
-    """
-
-    name: str | None = None
-    fullName: str | None = None
-    templatePath: str | None = None
-    summaryName: str | None = None
-    description: str | None = None
-    sortOrder: int | None = None
-
-
-class UpdateInspectionSpecialtyRequest(BaseModel):
-    """
-    更新检测专项请求（仅传字段更新；code 主键不可改）
-    """
-
-    officialNo: str | None = None
-    name: str | None = None
-    isOfficial: bool | None = None
-    enabled: bool | None = None
-    sortOrder: int | None = None
-
-
-class UpdateInspectionStandardRequest(BaseModel):
-    """
-    更新检测标准请求（仅传字段更新；code 主键不可改）
-    """
-
-    name: str | None = None
-    version: str | None = None
-    status: InspectionStandardStatus | None = None
-    sourceDocumentId: str | None = None
-    sourceHash: str | None = None
-    sortOrder: int | None = None
-
-
-class UpdateParamInterfaceRequest(BaseModel):
-    """
-    更新参数界面请求（仅传字段更新；code 主键不可改）
-    """
-
-    name: str | None = None
-    description: str | None = None
-    version: int | None = None
-    config: dict[str, Any] | None = None
-
-
-class UpdateReportNameInterfaceRequest(BaseModel):
-    """
-    更新报告名称界面请求（仅传字段更新；code 主键不可改）
-    """
-
-    name: str | None = None
-    description: str | None = None
-    version: int | None = None
-    config: dict[str, Any] | None = None
 
 
 class UpdateSampleExtRequest(BaseModel):
@@ -1212,33 +593,6 @@ class UpdateSampleRequest(BaseModel):
     remark: str | None = None
 
 
-class UpdateTechnicalRequirementRequest(BaseModel):
-    """
-    更新技术要求请求（复合主键三键定位、不可改；仅传字段更新）
-    """
-
-    conditions: str | None = None
-    valueType: RequirementValueType | None = None
-    minValue: Decimal | None = None
-    maxValue: Decimal | None = None
-    targetValue: str | None = None
-    expression: str | None = None
-    unit: str | None = None
-    comparison: RequirementComparison | None = None
-    judgmentMode: RequirementJudgmentMode | None = None
-    verificationStatus: RequirementVerificationStatus | None = None
-    clause: str | None = None
-    sourcePage: int | None = None
-    sourceHash: str | None = None
-    brand: str | None = None
-    model: str | None = None
-    grade: str | None = None
-    spec: str | None = None
-    sieve: str | None = None
-    remark: str | None = None
-    sortOrder: int | None = None
-
-
 class UpdateTestRecordRequest(BaseModel):
     """
     更新检测记录请求（仅传字段更新，未传字段保持不变）
@@ -1303,24 +657,6 @@ class BackendRegistry(BaseModel):
     available: list[BackendConfig] = Field(..., description='可切换列表(通常包含全部 4 个槽位)')
 
 
-class CalcEvaluateRequest(BaseModel):
-    parameterCode: str = Field(
-        ..., description='检测参数码（calc_methods.inspection_parameter_code，服务端选行键之一）'
-    )
-    judgmentStandardCode: str = Field(
-        ...,
-        description='判定依据标准码（tech_req.judgment_standard_code 选行键；2026-11-25 人裁：判定依据必填，缺省 400）',
-    )
-    testingStandardCode: str | None = Field(
-        None,
-        description='检测依据标准码（calc_methods.testing_standard_code 选行键；2026-11-25 人裁：可空——空时服务端按参数选行，obj 升序首个）',
-    )
-    contexts: list[dict[str, float]] = Field(..., description='每组试件一个上下文（实测值键值集）')
-    sample: CalcSampleContext | None = Field(
-        None, description='样品属性上下文（裁定 3：techReq 行属性过滤）；缺省=零过滤'
-    )
-
-
 class Contract(BaseModel):
     """
     检测委托合同（M02 委托登记主实体）
@@ -1349,32 +685,6 @@ class Contract(BaseModel):
     status: ContractStatus = Field(..., description='合同状态')
     createdAt: str = Field(..., description='创建时间')
     updatedAt: str = Field(..., description='更新时间')
-
-
-class CreateInspectionParameterRequest(BaseModel):
-    """
-    创建检测参数请求（字段语义同 InspectionParameter 实体）
-    """
-
-    code: str
-    name: str
-    unit: str | None = None
-    sourceType: InspectionParameterSourceType | None = None
-    sortOrder: int | None = None
-
-
-class CreateInspectionStandardRequest(BaseModel):
-    """
-    创建检测标准请求（字段语义同 InspectionStandard 实体）
-    """
-
-    code: str
-    name: str
-    version: str | None = None
-    status: InspectionStandardStatus | None = None
-    sourceDocumentId: str | None = None
-    sourceHash: str | None = None
-    sortOrder: int | None = None
 
 
 class CreateSampleReceiptRequest(BaseModel):
@@ -1413,36 +723,6 @@ class CreateSampleReceiptRequest(BaseModel):
     judgmentBasis: list[str] | None = None
     testingBasis: list[str] | None = None
     testParameters: list[str] | None = None
-
-
-class CreateTechnicalRequirementRequest(BaseModel):
-    """
-    创建技术要求请求（复合主键三键必填；字段语义同实体）
-    """
-
-    inspectionObjectCode: str
-    inspectionParameterCode: str
-    judgmentStandardCode: str
-    conditions: str | None = None
-    valueType: RequirementValueType | None = None
-    minValue: Decimal | None = None
-    maxValue: Decimal | None = None
-    targetValue: str | None = None
-    expression: str | None = None
-    unit: str | None = None
-    comparison: RequirementComparison | None = None
-    judgmentMode: RequirementJudgmentMode | None = None
-    verificationStatus: RequirementVerificationStatus | None = None
-    clause: str | None = None
-    sourcePage: int | None = None
-    sourceHash: str | None = None
-    brand: str | None = None
-    model: str | None = None
-    grade: str | None = None
-    spec: str | None = None
-    sieve: str | None = None
-    remark: str | None = None
-    sortOrder: int | None = None
 
 
 class CurrentUserSession(BaseModel):
@@ -1493,53 +773,11 @@ class FlowHistoryEntry(BaseModel):
     reason: str | None = Field(None, description='退回/撤回原因')
 
 
-class InspectionParameter(BaseModel):
-    """
-    检测参数（最小检测粒度，计算方法/技术要求/检测记录的挂靠点）
-    """
-
-    code: str = Field(..., description='参数 code（主键）')
-    name: str = Field(..., description='参数名称')
-    unit: str | None = Field(None, description='计量单位')
-    sourceType: InspectionParameterSourceType = Field(..., description='来源类型（官方/自建）')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
-class InspectionStandard(BaseModel):
-    """
-    检测标准（试验方法/判定依据的标准条目，语料导入与手工维护双入口）
-    """
-
-    code: str = Field(..., description='标准 code（主键）')
-    name: str = Field(..., description='标准名称（含编号，如 GB/T 50081-2019）')
-    version: str | None = Field(None, description='版本号')
-    status: InspectionStandardStatus = Field(..., description='标准状态')
-    sourceDocumentId: str | None = Field(None, description='来源语料文档 ID（语料导入溯源；手工建为空）')
-    sourceHash: str | None = Field(None, description='来源语料哈希（导入版本比对）')
-    sortOrder: int = Field(..., description='排序号')
-    createdAt: str = Field(..., description='创建时间')
-    updatedAt: str = Field(..., description='更新时间')
-
-
 class LoginResponse(BaseModel):
     token: str
     refreshToken: str | None = None
     user: CurrentUser
     tenants: list[MyTenant]
-
-
-class ObjectParameterLink(BaseModel):
-    """
-    项目↔参数关联行（携带资质等级与出处页码）
-    """
-
-    inspectionObjectCode: str = Field(..., description='检测项目 code')
-    inspectionParameterCode: str = Field(..., description='检测参数 code')
-    qualificationLevel: QualificationLevel = Field(..., description='资质能力等级')
-    sourcePage: int | None = Field(None, description='标准原文出处页码')
-    remark: str | None = Field(None, description='备注')
 
 
 class SampleReceipt(BaseModel):

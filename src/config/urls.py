@@ -12,7 +12,6 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("health", infra_views.health),
     path("api/", include("contracts.urls")),
     path("api/", include("authn.urls")),
-    path("api/", include("inspection.urls")),
     path("api/", include("receipts.urls")),
     path("api/", include("samples.urls")),
     path("api/", include("summary.urls")),
