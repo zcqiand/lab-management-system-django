@@ -3,6 +3,7 @@
 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [Unreleased]
+- chore(shared): 同步契约镜像——四码表 tenantId 摘键 + models 中文 @doc 补齐（shared 8546aa6..4d42191 随批）
 - fix(inspection): 字典/参数面正典收口对齐 lab-go（V018/R6-1/R6-2 + 2026-11-09 六裁定 +
   0013 摘列 + 0016 tr 9 列 PK，2026-12-10 切换器七栈同步批随批）——L4 21 红全数收口：
   - objects：inspectionSpecialtyCode 直挂列退役——DTO 改 junction pluck（首行升序，

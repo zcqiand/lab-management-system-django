@@ -393,7 +393,6 @@ class InspectionBrand(BaseModel):
     """
 
     code: str = Field(..., description='品牌 code（主键）')
-    tenantId: str = Field(..., description='租户 ID')
     inspectionObjectCode: str | None = Field(
         None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
     )
@@ -410,7 +409,6 @@ class InspectionGrade(BaseModel):
     """
 
     code: str = Field(..., description='等级 code（主键）')
-    tenantId: str = Field(..., description='租户 ID')
     inspectionObjectCode: str | None = Field(
         None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
     )
@@ -427,7 +425,6 @@ class InspectionModel(BaseModel):
     """
 
     code: str = Field(..., description='型号 code（主键）')
-    tenantId: str = Field(..., description='租户 ID')
     inspectionObjectCode: str | None = Field(
         None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
     )
@@ -489,7 +486,6 @@ class InspectionSpec(BaseModel):
     """
 
     code: str = Field(..., description='规格 code（主键）')
-    tenantId: str = Field(..., description='租户 ID')
     inspectionObjectCode: str | None = Field(
         None, description='归属检测对象 code（逻辑 FK → inspection_objects，不强制）'
     )
