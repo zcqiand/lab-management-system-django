@@ -23,12 +23,20 @@ OPENAPI="$SHARED_DIR/generated/openapi/openapi.yaml"
 echo "[gen-shared] step 1/5 — shared 仓 emit:openapi（TypeSpec SSOT 单 emit）"
 (cd "$SHARED_DIR" && npm run emit:openapi)
 
+# REQ-2026-044 批④（ADR-0062）：gen 面经 drop 过滤维持批②摘面形状（家族单一 filter）。
+# 过滤件经 PyYAML safe_dump 重排，裸 `- =` 枚举值已带引号——下方 sed 净化保留为幂等兜底。
+M06_TAGS="calc,calculation-methods,inspection-catalog,inspection-dictionary,report-name-interfaces,param-interfaces,report-names,technical-requirements"
+FILTERED="_work/gen/openapi.yaml"
+mkdir -p _work/gen
+python "$SHARED_DIR/scripts/codegen/filter-openapi.py" \
+  "$OPENAPI" "$FILTERED" --drop-tags "$M06_TAGS"
+
 # lab openapi 有 RequirementComparison 枚举成员 `- =`——YAML 1.1 把 `= ` 键映到
 # value tag（tag:yaml.org,2002:value），PyYAML 系（datamodel-codegen）直接炸。
 # 净化：`- =` → `- '='` 语义等价，落 _work/ 临时件（可再生，不进库）。
 SANITIZED="_work/openapi-sanitized.yaml"
 mkdir -p _work
-sed -E 's/^([[:space:]]*)- =$/\1- '"'"'='"'"'/' "$OPENAPI" > "$SANITIZED"
+sed -E 's/^([[:space:]]*)- =$/\1- '"'"'='"'"'/' "$FILTERED" > "$SANITIZED"
 
 echo "[gen-shared] step 2/5 — datamodel-code-generator（pydantic v2，版本 pyproject dev 钉 exact）"
 # lab spec 触发 generator 的 modular 模式（跨 schema $ref 结构决定），输出目录而非单文件——
@@ -45,7 +53,7 @@ datamodel-codegen \
 
 echo "[gen-shared] step 3/5 — gen-manifest.py（确定性 manifest，键序固定 + [tag,operationId] 排序）"
 rm -f generated/api_manifest.json
-python scripts/gen-manifest.py "$OPENAPI" --out generated
+python scripts/gen-manifest.py "$FILTERED" --out generated
 
 echo "[gen-shared] step 4/5 — fail-loud 自检（py_compile 生成区全目录）"
 python - <<'PYEOF'
