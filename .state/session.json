@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "project": "lab-management-system-django",
-  "current_task": "账 11 批T tech_req 全链摘租户（2026-11-09 人裁全局化，nextjs R6-3 同形）已六仓收官",
+  "current_task": "REQ-2026-044 批② 树镜像 descope 落盘收口",
   "done": [
-    "tech_req 摘租户收官（账 11 批T，4c9b9fe）"
+    "批② 树镜像 descope 72 行落盘（byte-equal 验讫）"
   ],
   "next": "无；40 预存红在案",
   "open_questions": [
@@ -12,5 +12,6 @@
   "dont": [
     "禁顺手刷新 gen-shared marker（挂账 52，生成面重浇须另批）",
     "禁断言 Fork A/B 语义（待人裁）"
-  ]
+  ],
+  "updated_at": "2026-12-14"
 }

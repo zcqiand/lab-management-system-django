@@ -1,28 +1,15 @@
 {
   "schema": 1,
   "approved": false,
-  "mirror": true,
-  "summary": "M06.F03 补锚收官 GA 翻转：I03/I04 + F 级 开发中→已上线（REQ-2026-035 验收范围内补测试锚，2026-11-03）",
+  "base_sha": "7ec550d48aa433c2",
+  "summary": "REQ-2026-044 批② 树镜像 descope HUNK12 落盘——M06.F04.I07 单行翻废弃（本 hunk 末行）",
   "changes": [
     {
-      "id": "M06.F03.I03",
+      "id": "M06.F04.I07",
       "action": "变更",
-      "reason": "REQ-2026-035 人工验收通过（2026-11-03）；补锚批 test_parameter_update_patch_semantics_and_aliases_replace 落 fn 锚"
-    },
-    {
-      "id": "M06.F03.I04",
-      "action": "变更",
-      "reason": "REQ-2026-035 人工验收通过（2026-11-03）；补锚批 test_parameter_delete_204_then_404 落 fn 锚"
-    },
-    {
-      "id": "M06.F03",
-      "action": "变更",
-      "reason": "REQ-2026-035 人工验收通过（2026-11-03）；子项全 GA 随翻"
+      "reason": "REQ-2026-044 批② 树镜像 descope（ADR-0061 人裁凭证）"
     }
   ],
-  "sync_files": [
-    "docs/design/design-function-map.md"
-  ],
-  "base_sha": "b34df05917809c46",
-  "applied_at": "2026-11-03T10:43:09+0800"
+  "sync_files": [],
+  "applied_at": "2026-12-14T14:12:56+0800"
 }
