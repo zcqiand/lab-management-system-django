@@ -53,7 +53,7 @@ if [ ! -f "$BASE/django.env" ]; then
     printf 'DJANGO_ALLOWED_HOSTS=%s,127.0.0.1\n' "$NGINX_DOMAIN"
     printf 'DATABASE_URL=%s\n' "$DATABASE_URL"
     printf 'JWT_SIGNING_KEY=%s\n' "$JWT_SIGNING_KEY"
-    printf 'JWT_ISSUER=lab-management-django\n'
+    printf 'JWT_ISSUER=lab-management-system\n'
     printf 'JWT_TTL_SECONDS=3600\n'
     printf 'JWT_REFRESH_TTL_SECONDS=604800\n'
     # saas IdP 直连（saas-django 尚无 IdP 面，先指 saas-kotlin 全量 IdP——
@@ -86,8 +86,9 @@ fi
 # 验签必 401。修法：每次 deploy 强制读 nextjs lab.env 真值改写本仓 env-file
 # （容器随后重建即生效；改值后本仓签发的历史 token 全失效，用户重登一次）。
 # nextjs lab.env 缺失 = fail fast，禁猜测兜底（ADR-0019）。
-# 注：JWT_ISSUER 本仓 bootstrap 值 lab-management-django 与家族正典
-# lab-management-system 存在分叉，属契约面候选（人裁项），本 reconcile 不动它。
+# 注：JWT_ISSUER 已随家族正典对齐（2026-12-17 人裁 A 案：django 跟随家族正典
+# lab-management-system，废弃原 bootstrap 分叉值 lab-management-django）——
+# 密钥单值收口波 live 实证：django 签发 token 因 iss 分叉被 rules issuer 校验拒 401。
 NEXTJS_LAB_ENV=/home/deploy/lab-management-system-nextjs/lab.env
 if [ ! -f "$NEXTJS_LAB_ENV" ] || ! grep -q '^LAB_JWT_SECRET=..*' "$NEXTJS_LAB_ENV"; then
   echo "ERROR: $NEXTJS_LAB_ENV missing or has no LAB_JWT_SECRET line (家族签发真源; reconcile 禁兜底)" >&2
@@ -105,6 +106,25 @@ if [ "$LOCAL_JWT_SECRET" != "$NEXTJS_JWT_SECRET" ]; then
   fi
 else
   echo "→ JWT_SIGNING_KEY 已与 nextjs lab.env 同值（reconcile no-op）"
+fi
+
+# 【JWT_ISSUER 家族正典 reconcile（2026-12-17 人裁 A 案：django 跟随家族正典）】
+# 家族正典 issuer = lab-management-system（rules 验签侧 LAB_JWT_ISSUER 真值）。
+# 本仓原 bootstrap 分叉值 lab-management-django 已废弃；存量 env-file 里的旧值
+# 在此强制改写（容器随后重建即生效；改 issuer 后本仓签发的历史 token 全失效，
+# 用户重登一次）。
+CANONICAL_JWT_ISSUER=lab-management-system
+LOCAL_JWT_ISSUER=$(grep '^JWT_ISSUER=' "$BASE/django.env" | head -1 | cut -d= -f2-)
+if [ "$LOCAL_JWT_ISSUER" != "$CANONICAL_JWT_ISSUER" ]; then
+  echo "→ reconcile JWT_ISSUER: django.env '$LOCAL_JWT_ISSUER' → 家族正典 '$CANONICAL_JWT_ISSUER'"
+  umask 077
+  if grep -q '^JWT_ISSUER=' "$BASE/django.env"; then
+    sed -i "s#^JWT_ISSUER=.*#JWT_ISSUER=${CANONICAL_JWT_ISSUER}#" "$BASE/django.env"
+  else
+    printf 'JWT_ISSUER=%s\n' "$CANONICAL_JWT_ISSUER" >> "$BASE/django.env"
+  fi
+else
+  echo "→ JWT_ISSUER 已为家族正典 $CANONICAL_JWT_ISSUER（reconcile no-op）"
 fi
 
 # nginx vhost 重渲染（每次 deploy 都跑,ADR-0018:容器端口变了 vhost 必须跟）。
@@ -170,7 +190,7 @@ if [ -f "$BASE/django.env" ]; then
     fi
   }
   append_if_missing DJANGO_DEBUG 'false'
-  append_if_missing JWT_ISSUER 'lab-management-django'
+  append_if_missing JWT_ISSUER 'lab-management-system'
   append_if_missing JWT_TTL_SECONDS '3600'
   append_if_missing JWT_REFRESH_TTL_SECONDS '604800'
   append_if_missing LAB_SAAS_BASE_URL 'https://saas-kotlin.xiangru.uk'
