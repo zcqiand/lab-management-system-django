@@ -162,9 +162,247 @@ jobs:
   # 部署链（lab X17=5213；镜像 kotlin deploy job，tag push 触发）:
   #   docker build & push（latest + tag 双份）→ VPS deploy 脚本拉镜像 + 渲染 nginx vhost
   #   + 起容器 + /health 探活。django.env 首启由 deploy 脚本从 SSH 透传 secrets 自举。
+  # 双闸之二：contract-baseline——本仓 vs lab-nextjs 基准一致性比对（2026-12-15 人裁，
+  # REQ-2026-046）。job 形状照 lab-management-system-laravel contract-baseline 正典
+  # （64e6822，Task 11 收官形状）机械换参：真 lab-nextjs :5201（比对基准 oracle，按名
+  # 选择+缺基准 fail-fast）+ 本仓 :5213 双起服，CT 全量 `CONTRACT_TARGETS=nextjs,django`。
+  # 家族差异四处（laravel 正典头注同源）：
+  # ① 一个 PG service 两库：lab_p2_test（本仓 CT 面）+ saas_ct_test（IdP 面，必
+  #    CREATE EXTENSION uuid-ossp——saas drizzle 迁移 40 处 uuid_generate_v4 默认值）。
+  # ② 七服：saas-nextjs :5101（IdP）+ lab-nextjs :5201 + lab-rules :5214 + 本仓 :5213。
+  # ③ rules 通道必起真服 + CONTRACT_RULES_TARGET=rules（clone-only 已被证伪：
+  #    rules 不起则 report-names category 查找链 404 级联假红）。
+  # ④ CT env 照 lab CT ci.yml env 块（LAB_JWT_* nextjs 键族 + LAB_SAAS_* 九件 +
+  #    SAAS_* 跳板键族 + LAB_CORS_ALLOWED_ORIGINS），本仓 settings fail-fast 十八键
+  #    job 级注入（suite 硬规则 §1）——起服不走 conftest env_bootstrap 夹具（runserver
+  #    显式吃进程 env，saas-django contract-baseline 正典同注）；CORS 值取本仓 test job
+  #    真值形状（六 origin 含 5213）。JWT_ISSUER=lab-management-system（2026-12-17
+  #    人裁 A 案家族正典）。/health 冒烟带空格 JSON 用宽松 grep '"status": *"ok"'。
+  # 禁改 CT 断言迁就；真分歧=停下报告。
+  contract-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: lab
+          POSTGRES_PASSWORD: lab
+          POSTGRES_DB: lab_p2_test
+        ports:
+          - 5432:5432
+        # 健康探针裸 pg_isready（health 探测不走认证，-U 语义无效；lab CT ci.yml 同注）
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # 真化基座用 DB（lab shared migrate + seed + lab-nextjs + rules + 本仓同一连接串，
+      # job 级注入全局生效）。禁带 ?schema=public：postgres.js 把 URL 未知 query
+      # param 当启动参数 → 42704 FATAL（lab CT ci.yml env 块同注正典）。
+      DATABASE_URL: postgresql://lab:lab@localhost:5432/lab_p2_test
+      # 本仓 settings fail-fast 三件（.env.example 口径；ADR-0019；runserver 显式吃
+      # 进程 env，CI 起服无 conftest env_bootstrap）
+      DJANGO_SECRET_KEY: ci-lab-django-secret-phase2-0123456789abcdef
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      # lab JWT 双键族（ADR-0019 fail-fast）：LAB_JWT_* 是 lab-nextjs login route
+      # requireKey 键族，JWT_* 是本仓验签键族（.env.example 口径）；SECRET 同值
+      # （A 签 B 验同一把 key）。CI 域自洽值，非部署 secret（laravel 正典同注）。
+      JWT_SIGNING_KEY: dev-key-32-bytes-minimum-length!
+      JWT_ISSUER: lab-management-system
+      JWT_AUDIENCE: lab-management-system-clients
+      JWT_TTL_SECONDS: "3600"
+      JWT_REFRESH_TTL_SECONDS: "604800"
+      LAB_JWT_SECRET: dev-key-32-bytes-minimum-length!
+      LAB_JWT_ISSUER: lab-management-system
+      LAB_JWT_TTL_SECONDS: "3600"
+      LAB_JWT_REFRESH_TTL_SECONDS: "604800"
+      # CORS allowlist（本仓 test job 真值形状——六 origin 含本仓 5213）
+      LAB_CORS_ALLOWED_ORIGINS: http://localhost:5201,http://localhost:5202,http://localhost:5203,http://localhost:5101,http://localhost:5208,http://localhost:5213
+      # saas IdP 接线（凭据真源=saas 库；saas 种子自带 oauth_client
+      # lab-management/lab-management-secret + alice，与此处同值同源）
+      LAB_SAAS_BASE_URL: http://127.0.0.1:5101
+      LAB_SSO_LOGIN_URL: http://127.0.0.1:5101
+      LAB_SSO_CALLBACK_REDIRECT: http://localhost:5202/login
+      LAB_SAAS_CLIENT_ID: lab-management
+      LAB_SAAS_CLIENT_SECRET: lab-management-secret
+      LAB_SAAS_DEFAULT_TENANT_ID: "00000000-0000-0000-0000-000000000001"
+      LAB_SAAS_SERVICE_USER: alice
+      LAB_SAAS_SERVICE_PASSWORD: dev123456
+      LAB_SAAS_SERVICE_CLIENT_ID: lab-management
+      # nextjs SSO 跳板键族（sso/authorize requireEnv UI_BASE_URL+OAUTH_CLIENT_ID、
+      # sso/callback 加 SECRET+TENANT_ID，缺失即 500——lab CT ci.yml env 块镜像）
+      SAAS_IDP_URL: http://127.0.0.1:5101
+      SAAS_UI_BASE_URL: http://127.0.0.1:5101
+      SAAS_OAUTH_CLIENT_ID: lab-management
+      SAAS_OAUTH_CLIENT_SECRET: lab-management-secret
+      SAAS_OAUTH_SCOPE: lab.read lab.write
+      SAAS_TENANT_ID: "00000000-0000-0000-0000-000000000001"
+      # fnReporter trace map 开关（CT ci.yml env 块镜像）
+      TRACE_MAP: "1"
+      # 比对面：基准按名钉死 nextjs（REQ-2026-046 oracle，与声明序无关）；M06/M04 专测走 rules 通道
+      CONTRACT_TARGETS: nextjs,django
+      CONTRACT_RULES_TARGET: rules
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      # python 仓无 package-lock.json——setup-node 不能开 cache: npm
+      # （laravel 首航 run 49529390146 指纹：Dependencies lock file is not found）
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmmirror.com/
+      # sibling clone（一律 --depth 1，x-access-token 形式照 laravel 正典）
+      - name: Checkout siblings (saas shared/nextjs, lab shared/nextjs/rules, contract-test)
+        run: |
+          set -e
+          for repo in saas-identity-platform-shared saas-identity-platform-nextjs lab-management-system-shared lab-management-system-nextjs lab-management-system-rules lab-management-system-contract-test; do
+            git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/zcqiand/$repo.git ../$repo
+          done
+      # ── saas IdP 基座（镜像 lab CT ci.yml「saas IdP 基座」段）────────────────
+      - name: Install saas shared dependencies
+        run: |
+          set -e
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+        working-directory: ../saas-identity-platform-shared
+      - name: Install saas nextjs dependencies
+        run: npm ci --no-audit --no-fund
+        working-directory: ../saas-identity-platform-nextjs
+      # service 的 POSTGRES_USER=lab 即容器 superuser——lab 用户可直接 CREATE DATABASE
+      #（uuid-ossp 两库都显式启用：saas drizzle 迁移 40 处 uuid_generate_v4 默认值，
+      #  lab 侧 IF NOT EXISTS 同句兜底，幂等无害）
+      - name: Create scratch DBs (lab_p2_test by service + saas_ct_test + uuid-ossp)
+        run: |
+          PGPASSWORD=lab psql -h localhost -U lab -d lab_p2_test -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\""
+          PGPASSWORD=lab psql -h localhost -U lab -d lab_p2_test -c "CREATE DATABASE saas_ct_test"
+          PGPASSWORD=lab psql -h localhost -U lab -d saas_ct_test -c "CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\""
+      - name: Migrate saas DB
+        working-directory: ../saas-identity-platform-shared
+        run: node scripts/migrate-db.mjs
+        env:
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: saas_ct_test
+      - name: Seed saas DB
+        working-directory: ../saas-identity-platform-shared
+        run: node scripts/seed-db.mjs
+        env:
+          # seed-db.mjs 目标库解析优先 DATABASE_URL（job 级值是 lab_p2_test，会破坏
+          # IdP 面隔离）——显式覆盖成 scratch 库（lab CT ci.yml 同注正典）
+          DATABASE_URL: postgresql://lab:lab@localhost:5432/saas_ct_test
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: saas_ct_test
+      # saas-nextjs 只需 DATABASE_URL + saas 自家 JWT 四键（issuer/audience 是 saas
+      # 家族值——lab 后端只经 HTTP 消费 IdP 响应，不验 saas 签名；lab CT ci.yml 同款）
+      - name: Start saas IdP :5101
+        working-directory: ../saas-identity-platform-nextjs
+        run: |
+          nohup env \
+            DATABASE_URL=postgresql://lab:lab@localhost:5432/saas_ct_test \
+            JWT_SIGNING_KEY=ci-saas-jwt-secret-phase2-0123456789abcdef \
+            JWT_ISSUER=saas-identity-platform \
+            JWT_AUDIENCE=saas-identity-platform-clients \
+            JWT_TTL_SECONDS="3600" \
+            npm run dev > /tmp/saas-idp.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5101/api/health; then
+              echo "saas IdP :5101 healthy"; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::saas IdP :5101 探活超时"; tail -50 /tmp/saas-idp.log; exit 1
+      # ── saas IdP 基座完 ─────────────────────────────────────────────────────
+      # ── lab 基座：shared migrate+seed → lab-nextjs（比对基准 oracle）────────
+      # drizzle.config.ts 强制读 PG_* 五件套（即便 DATABASE_URL 已设）——显式注入
+      - name: Install lab shared dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: ../lab-management-system-shared
+      - name: Migrate lab DB (lab_p2_test)
+        working-directory: ../lab-management-system-shared
+        run: node scripts/migrate-db.mjs
+        env:
+          PG_HOST: localhost
+          PG_PORT: "5432"
+          PG_USER: lab
+          PG_PASSWORD: lab
+          PG_DATABASE: lab_p2_test
+      - name: Seed lab DB (lab_p2_test)
+        working-directory: ../lab-management-system-shared
+        run: node scripts/seed-db.mjs
+      - name: Install lab nextjs dependencies + gen:shared
+        working-directory: ../lab-management-system-nextjs
+        run: |
+          set -e
+          npm ci --registry=https://registry.npmmirror.com
+          npm run gen:shared
+      # lab-nextjs 起服继承 job 级 env（DATABASE_URL=lab_p2_test + LAB_JWT_* +
+      # SAAS_* 键族——lab CT ci.yml 同款继承形状）
+      - name: Start lab-nextjs :5201
+        working-directory: ../lab-management-system-nextjs
+        run: |
+          nohup npm run dev > /tmp/lab-nextjs.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5201/api/health | grep -q '"ok":true'; then
+              echo "lab-nextjs :5201 healthy"; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::lab-nextjs :5201 探活超时"; tail -50 /tmp/lab-nextjs.log; exit 1
+      # ── rules 真服（头注 ③：clone-only 已证伪）────────────────────────────
+      - name: Install rules dependencies
+        run: npm ci --registry=https://registry.npmmirror.com
+        working-directory: ../lab-management-system-rules
+      - name: Start lab-rules :5214
+        working-directory: ../lab-management-system-rules
+        run: |
+          nohup env \
+            SERVER_PORT=5214 \
+            DATABASE_URL="postgresql://lab:lab@localhost:5432/lab_p2_test" \
+            npm run dev > /tmp/lab-rules.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:5214/healthz; then
+              echo "lab-rules :5214 healthy"; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::lab-rules :5214 探活超时"; tail -50 /tmp/lab-rules.log; exit 1
+      # ── 本仓起服（DB-First 无迁移，lab shared 已 migrate+seed 完毕）────────
+      # 依赖集与 test job 同一行防两处漂移（saas-django contract-baseline 正典同注）
+      - name: Install backend dependencies（与 test job 同一行防两处漂移）
+        run: |
+          pip install "Django>=5.0,<6" "djangorestframework>=3.15" "dj-database-url>=2.1" "httpx>=0.28" "pydantic>=2.12" "PyJWT==2.15.0" "psycopg2-binary>=2.9" "pytest>=8" "pytest-django>=4.8" "django-stubs[compatible-mypy]>=5.1" "djangorestframework-stubs[compatible-mypy]>=3.15" "PyYAML==6.0.3" "ruff==0.15.21" "mypy==1.20.2"
+      # T9 live 实证形状（saas-django 正典）：manage.py runserver --noreload；起服继承
+      # job 级 env 十八键；/health 带空格 JSON 用宽松 grep（首航五指纹 2026-12-10）
+      - name: Start django :5213 + health probe
+        run: |
+          nohup python manage.py runserver 127.0.0.1:5213 --noreload > /tmp/django-5213.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:5213/health | grep -q '"status": *"ok"'; then
+              echo "django :5213 healthy"; exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::django :5213 探活超时"; tail -50 /tmp/django-5213.log; exit 1
+      # CT 全量（本仓 vs lab-nextjs 基准；M06/M04 走 rules 通道）——CONTRACT_TARGETS /
+      # CONTRACT_RULES_TARGET / TRACE_MAP 均 job 级继承，此处不重复注入
+      - name: Contract baseline (self vs lab-nextjs)
+        working-directory: ../lab-management-system-contract-test
+        run: npm ci --registry=https://registry.npmmirror.com && npx --no -- vitest run
+
   deploy:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, contract-baseline]
     if: startsWith(github.ref, 'refs/tags/')
     concurrency:
       group: deploy-${{ github.event.repository.name }}-${{ github.ref }}
