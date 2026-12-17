@@ -79,6 +79,34 @@ if ! grep -q '^DATABASE_URL=' "$BASE/django.env"; then
   exit 1
 fi
 
+# 【JWT_SIGNING_KEY 双源 reconcile（2026-12-17 家族密钥单值收口波）】
+# 家族契约：JWT 签名密钥全家族单值，真源 = nextjs lab.env（rules v0.1.6 /
+# springboot v0.1.60 / aspnetcore v0.2.43 同款 by-construction）。本仓签发密钥
+# 若与家族真源不同值，持本仓 token 的消费方（SSO 回跳链 / 浏览器直连扩展面）
+# 验签必 401。修法：每次 deploy 强制读 nextjs lab.env 真值改写本仓 env-file
+# （容器随后重建即生效；改值后本仓签发的历史 token 全失效，用户重登一次）。
+# nextjs lab.env 缺失 = fail fast，禁猜测兜底（ADR-0019）。
+# 注：JWT_ISSUER 本仓 bootstrap 值 lab-management-django 与家族正典
+# lab-management-system 存在分叉，属契约面候选（人裁项），本 reconcile 不动它。
+NEXTJS_LAB_ENV=/home/deploy/lab-management-system-nextjs/lab.env
+if [ ! -f "$NEXTJS_LAB_ENV" ] || ! grep -q '^LAB_JWT_SECRET=..*' "$NEXTJS_LAB_ENV"; then
+  echo "ERROR: $NEXTJS_LAB_ENV missing or has no LAB_JWT_SECRET line (家族签发真源; reconcile 禁兜底)" >&2
+  exit 1
+fi
+NEXTJS_JWT_SECRET=$(grep '^LAB_JWT_SECRET=' "$NEXTJS_LAB_ENV" | head -1 | cut -d= -f2-)
+LOCAL_JWT_SECRET=$(grep '^JWT_SIGNING_KEY=' "$BASE/django.env" | head -1 | cut -d= -f2-)
+if [ "$LOCAL_JWT_SECRET" != "$NEXTJS_JWT_SECRET" ]; then
+  echo "→ reconcile JWT_SIGNING_KEY: django.env → nextjs lab.env 真值（签发/验签同源 by construction）"
+  umask 077
+  if grep -q '^JWT_SIGNING_KEY=' "$BASE/django.env"; then
+    sed -i "s#^JWT_SIGNING_KEY=.*#JWT_SIGNING_KEY=${NEXTJS_JWT_SECRET}#" "$BASE/django.env"
+  else
+    printf 'JWT_SIGNING_KEY=%s\n' "$NEXTJS_JWT_SECRET" >> "$BASE/django.env"
+  fi
+else
+  echo "→ JWT_SIGNING_KEY 已与 nextjs lab.env 同值（reconcile no-op）"
+fi
+
 # nginx vhost 重渲染（每次 deploy 都跑,ADR-0018:容器端口变了 vhost 必须跟）。
 # 模板每次都从 master 拉最新 —— VPS 本地老模板会渲染出老端口全家族 502（2026-09-03 事故）。
 NGINX_SITES_AVAILABLE="/etc/nginx/sites-available"
