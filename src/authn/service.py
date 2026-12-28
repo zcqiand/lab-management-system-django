@@ -13,7 +13,12 @@ from urllib.parse import quote_plus
 
 from django.http import HttpRequest
 
-from authn.caches import map_saas_menus
+from authn.caches import (
+    LAB_APP_CODE,
+    LAB_APP_CODE_EN,
+    app_code_for_locale,
+    map_saas_menus,
+)
 from authn.config import AuthConfig
 from authn.directory import CurrentUser, MyTenant
 from authn.errors import (
@@ -41,8 +46,9 @@ log = logging.getLogger(__name__)
 # 密码登录缺省 refresh token 载荷（AuthService.session "dev-placeholder" 镜像）
 _DEV_PLACEHOLDER_REFRESH = "dev-placeholder"
 
-# lab 家族在 saas 注册的 appCode（seeds apps.json 镜像）
-_LAB_APP_CODE = "lab-management"
+# lab 家族在 saas 注册的 appCode（seeds apps.json 镜像）——上收
+# authn.caches.LAB_APP_CODE（B 案镜像波，caches 侧另有 LAB_APP_CODE_EN 与
+# app_code_for_locale）
 
 # msw 权限集（admin 全量 11 项，AuthService.DEMO_PERMISSIONS 镜像）
 _DEMO_PERMISSIONS = [
@@ -67,6 +73,15 @@ def _first_non_empty(*values: str | None) -> str:
         if v:
             return v
     return ""
+
+
+def _menus_app_code_from(header: str | None) -> str:
+    """Accept-Language 首主子标签解析 → 快照键（正典=lab-nextjs menus route）：
+    逗号切首段 → 分号截 → trim → 按 - 截主子标签 → appCodeForLocale。"""
+    if not header:
+        return app_code_for_locale(None)
+    head = header.split(",")[0].split(";")[0].strip()
+    return app_code_for_locale(head.split("-")[0])
 
 
 def _user_dict(user: CurrentUser) -> dict[str, Any]:
@@ -220,12 +235,21 @@ class AuthService:
         claims = require_bearer(request, self.reg.jwt)
         sub = claims.get("sub")
         sub_str = str(sub) if sub is not None else None
+        header = request.headers.get("accept-language")
         snapshot = self.reg.menu_cache.get(sub_str)
         if snapshot is None:
             raise MenusUnavailableError(
                 f"menu snapshot unavailable for user {sub_str}; re-login to refresh"
             )
-        menus: list[dict[str, Any]] = snapshot  # 快照存取缝为 Any（fake 注入），出口收形
+        # B 案镜像波：快照=双树 Record<appCode, tree>，按 Accept-Language 选键；
+        # 键缺失=miss 503，绝不跨键 fallback（直塞缓存场景，正典 pin 点）
+        app_code = _menus_app_code_from(header)
+        tree = snapshot.get(app_code) if isinstance(snapshot, dict) else None
+        if tree is None:
+            raise MenusUnavailableError(
+                f"menu snapshot unavailable for user {sub_str}; re-login to refresh"
+            )
+        menus: list[dict[str, Any]] = tree  # 快照存取缝为 Any（fake 注入），出口收形
         return menus
 
     # === M01.F04.I02 权限集（admin 全量 11 项） ===
@@ -381,8 +405,14 @@ class AuthService:
         if not user_id or not saas_access_token:
             return
         try:
-            snapshot = self.reg.saas_me.list_my_menus(saas_access_token, _LAB_APP_CODE)
-            self.reg.menu_cache.put(user_id, map_saas_menus(snapshot))
+            menu_map = self.reg.saas_me.list_my_menus_map(saas_access_token)
+            self.reg.menu_cache.put(
+                user_id,
+                {
+                    LAB_APP_CODE: map_saas_menus(menu_map.get(LAB_APP_CODE) or []),
+                    LAB_APP_CODE_EN: map_saas_menus(menu_map.get(LAB_APP_CODE_EN) or []),
+                },
+            )
         except (InvalidGrantError, UnauthorizedClientError, SaasUpstreamError) as exc:
             log.warning("menu snapshot fetch failed for user %s: %s", user_id, exc.message)
 

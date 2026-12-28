@@ -17,6 +17,11 @@ import pytest
 from rest_framework.test import APIClient
 
 from authn import state as authn_state
+from authn.caches import (  # noqa: F401  B 案镜像波断言面
+    LAB_APP_CODE,
+    LAB_APP_CODE_EN,
+    app_code_for_locale,
+)
 from authn.errors import (
     ApiError,
     InvalidGrantError,
@@ -111,6 +116,15 @@ class FakeSaasMe:
 
     def list_my_tenants(self, _access_token: str) -> list[SaasTenantMembership]:
         return [SaasTenantMembership(tenantId="T-9", roleIds=["technician"])]
+
+    def list_my_menus_map(self, _access_token: str) -> dict[str, list[SaasMenuNode]]:
+        """B 案全量 Map 替身（2026-12-29 镜像波）：缺省 base + en 孪生双键。"""
+        return {
+            LAB_APP_CODE: self.list_my_menus(_access_token, LAB_APP_CODE),
+            LAB_APP_CODE_EN: [
+                SaasMenuNode(id="e0", code="dash-en", title="Dashboard", type="page", sortOrder=1)
+            ],
+        }
 
     def list_my_menus(self, _access_token: str, app_code: str) -> list[SaasMenuNode]:
         if app_code != "lab-management":
@@ -353,6 +367,87 @@ def test_menus_miss_503(client: APIClient, reg: Any) -> None:
     assert resp.json()["code"] == "MENUS_UNAVAILABLE"
 
 
+# === B 案镜像波（2026-12-29，正典=lab-nextjs menu-snapshot.ts / menus route） ===
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_app_code_for_locale_maps_en_family_to_en_twin_key() -> None:
+    assert app_code_for_locale("en") == LAB_APP_CODE_EN
+    assert app_code_for_locale("en-US") == LAB_APP_CODE_EN
+    assert app_code_for_locale("EN-GB") == LAB_APP_CODE_EN
+    assert app_code_for_locale("zh-CN") == LAB_APP_CODE
+    assert app_code_for_locale("ja") == LAB_APP_CODE
+    assert app_code_for_locale("garbage") == LAB_APP_CODE
+    assert app_code_for_locale(None) == LAB_APP_CODE
+    assert app_code_for_locale("") == LAB_APP_CODE
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_menus_accept_language_en_returns_en_tree(client: APIClient, reg: Any) -> None:
+    login(client)  # 密码登录触发服务账号菜单快照（双键落缓存）
+    token = reg.jwt.issue("USER-A", None)
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="en-US,en;q=0.9",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 200
+    tree = resp.json()
+    assert [n["id"] for n in tree] == ["e0"]  # en 孪生树，非 base
+    assert tree[0]["label"] == "Dashboard"
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_menus_accept_language_absent_falls_back_to_base_tree(client: APIClient, reg: Any) -> None:
+    login(client)
+    token = reg.jwt.issue("USER-A", None)
+    resp = client.get("/api/auth/menus", HTTP_AUTHORIZATION=f"Bearer {token}")
+    assert resp.status_code == 200
+    tree = resp.json()
+    assert [n["id"] for n in tree] == ["m2", "m1"]  # base 树（sortOrder 升序）
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_menus_missing_en_key_not_cross_key_fallback(client: APIClient, reg: Any) -> None:
+    # 镜像 springboot 正典：直塞缓存只灌 base 键（绕 _cache_menus 双键补空）——
+    # 快照键缺失=miss 503，绝不回退 base 树
+    login(client)
+    reg.menu_cache.put(
+        "USER-A",
+        {LAB_APP_CODE: [{"id": "m0", "label": "合同", "icon": "file"}]},
+    )
+    token = reg.jwt.issue("USER-A", None)
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="en-US",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "MENUS_UNAVAILABLE"
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_menus_saas_en_key_missing_returns_empty_en_tree_as_hit(
+    client: APIClient, reg: Any
+) -> None:
+    # _cache_menus 对 saas 缺键如实存空树：en 请求命中空树返 200 []，不跨键回退
+
+    class BaseOnlySaasMe(FakeSaasMe):
+        def list_my_menus_map(self, _access_token: str) -> dict[str, list[SaasMenuNode]]:
+            return {LAB_APP_CODE: self.list_my_menus(_access_token, LAB_APP_CODE)}
+
+    reg.saas_me = BaseOnlySaasMe()
+    login(client)
+    token = reg.jwt.issue("USER-A", None)
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="en-US",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 200
+    assert resp.json() == []
+
+
 @pytest.mark.fn("M01.F04.I02")
 def test_permissions_admin_11(client: APIClient) -> None:
     token = login(client)["token"]
@@ -504,8 +599,8 @@ class EnrichingSaasMe(FakeSaasMe):
     def list_platform_tenants(self, _access_token: str) -> list[SaasPlatformTenant]:
         return [SaasPlatformTenant(id="TEN-1", name="市检测中心", tenantKey="city")]
 
-    def list_my_menus(self, _access_token: str, _app_code: str) -> list[SaasMenuNode]:
-        return []
+    def list_my_menus_map(self, _access_token: str) -> dict[str, list[SaasMenuNode]]:
+        return {}
 
 
 @pytest.mark.fn("M01.F05.I06")

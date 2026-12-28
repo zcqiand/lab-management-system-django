@@ -14,9 +14,23 @@ from authn.saas_client import SaasMenuNode
 
 _TTL = datetime.timedelta(minutes=30)
 
+# lab 家族在 saas 注册的 appCode（seeds apps.json 镜像）+ en 孪生（B 案镜像波，
+# 正典=lab-nextjs menu-snapshot.ts appCodeForLocale）
+LAB_APP_CODE = "lab-management"
+LAB_APP_CODE_EN = "lab-management-en"
+
 # group 类型节点缺省 icon（SaasMenuMapper 常量镜像）
 DEFAULT_GROUP_ICON = "resource"
 DEFAULT_PAGE_ICON = "file"
+
+
+def app_code_for_locale(locale: str | None) -> str:
+    """Accept-Language 解析出的 locale → 快照键：en / en- 前缀（大小写不敏感）→
+    en 孪生键；其余含 null/空串/乱值 → base 键。正典逐字镜像。"""
+    norm = (locale or "").strip().lower()
+    if norm == "en" or norm.startswith("en-"):
+        return LAB_APP_CODE_EN
+    return LAB_APP_CODE
 
 
 def _now() -> datetime.datetime:

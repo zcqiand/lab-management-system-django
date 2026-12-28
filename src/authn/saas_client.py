@@ -224,13 +224,20 @@ class SaasMeClient:
         )
         return [SaasTenantMembership.model_validate(row) for row in rows]
 
+    def list_my_menus_map(self, access_token: str) -> dict[str, list[SaasMenuNode]]:
+        """GET /api/v1/me/menus 全量 Map<appCode, tree>（B 案镜像波：无参全量拉，
+        双键落快照；saas 侧缺键如实缺——由调用方 _cache_menus 补空树）。"""
+        payload = self._get_json("/api/v1/me/menus", access_token, "me/menus")
+        result: dict[str, list[SaasMenuNode]] = {}
+        if isinstance(payload, dict):
+            for app_code, nodes in payload.items():
+                rows = _as_list(nodes, "me/menus")
+                result[app_code] = [SaasMenuNode.model_validate(node) for node in rows]
+        return result
+
     def list_my_menus(self, access_token: str, app_code: str) -> list[SaasMenuNode]:
         """GET /api/v1/me/menus → Map<appCode, tree>，按 appCode 取子树。"""
-        payload = self._get_json("/api/v1/me/menus", access_token, "me/menus")
-        tree: object = []
-        if isinstance(payload, dict):
-            tree = payload.get(app_code) or []
-        return [SaasMenuNode.model_validate(node) for node in _as_list(tree, "me/menus")]
+        return self.list_my_menus_map(access_token).get(app_code) or []
 
     def list_platform_tenants(self, access_token: str) -> list[SaasPlatformTenant]:
         payload = self._get_json(
