@@ -383,16 +383,38 @@ class Sample(BaseModel):
     receiptId: str = Field(..., description='所属接样单 ID（逻辑 FK → sample_receipts）')
     sampleCode: str = Field(..., description='样品编号（业务唯一标识，如 YP-2026-0001）')
     sampleName: str | None = Field(None, description='样品名称')
+    sampleNameI18n: dict[str, str] | None = Field(
+        None,
+        description='样品名称五语孪生（refdata-i18n ①数据孪生：键=locale（en/zh-TW/ja/de/es），值=译文；可空=未灌译文回落基列）',
+    )
     model: str | None = Field(None, description='型号（逻辑引用 M04 检测字典型号码表，不强制）')
     specification: str | None = Field(None, description='规格（逻辑引用 M04 规格码表）')
+    specificationI18n: dict[str, str] | None = Field(
+        None, description='规格五语孪生（refdata-i18n ①）'
+    )
     grade: str | None = Field(None, description='等级（逻辑引用 M04 等级码表）')
     brand: str | None = Field(None, description='品牌（逻辑引用 M04 品牌码表）')
     manufacturer: str | None = Field(None, description='生产单位')
+    manufacturerI18n: dict[str, str] | None = Field(
+        None, description='生产单位五语孪生（refdata-i18n ①）'
+    )
     structuralPart: str | None = Field(None, description='结构部位')
+    structuralPartI18n: dict[str, str] | None = Field(
+        None, description='结构部位五语孪生（refdata-i18n ①）'
+    )
     representQuantity: str | None = Field(None, description='代表数量（该样品代表的工程量，如 250 m³）')
+    representQuantityI18n: dict[str, str] | None = Field(
+        None, description='代表数量五语孪生（refdata-i18n ①）'
+    )
     sampleQuantity: str | None = Field(None, description='样品数量')
+    sampleQuantityI18n: dict[str, str] | None = Field(
+        None, description='样品数量五语孪生（refdata-i18n ①）'
+    )
     batchNumber: str | None = Field(None, description='批号')
     supplyUnit: str | None = Field(None, description='供应单位')
+    supplyUnitI18n: dict[str, str] | None = Field(
+        None, description='供应单位五语孪生（refdata-i18n ①）'
+    )
     arrivalDate: str | None = Field(None, description='进场日期')
     samplingDate: str | None = Field(None, description='取样日期')
     ext: dict[str, str] = Field(
@@ -444,6 +466,10 @@ class TestRecord(BaseModel):
         ..., description='动态表单采集数据（key-value 原值 + 计算产物快照），缺省 {}。'
     )
     requirement: str = Field(..., description='技术要求快照（录入时点的要求文案，报告/列表直读）')
+    requirementI18n: dict[str, str] | None = Field(
+        None,
+        description='技术要求快照五语孪生（refdata-i18n ①数据孪生：键=locale（en/zh-TW/ja/de/es），值=译文；可空=未灌译文回落基列）',
+    )
     result: str = Field(..., description='实测结果快照')
     verdict: str | None = Field(None, description='判定结论快照（自动/人工判定产物）')
     createdAt: str = Field(..., description='创建时间')
@@ -666,20 +692,51 @@ class Contract(BaseModel):
     tenantId: str = Field(..., description='租户 ID')
     contractCode: str = Field(..., description='合同编号')
     clientUnit: str = Field(..., description='委托单位')
+    clientUnitI18n: dict[str, str] | None = Field(
+        None,
+        description='委托单位五语孪生（refdata-i18n ①数据孪生：键=locale（en/zh-TW/ja/de/es），值=译文；可空=未灌译文回落基列）',
+    )
     projectName: str = Field(..., description='工程名称')
+    projectNameI18n: dict[str, str] | None = Field(
+        None, description='工程名称五语孪生（refdata-i18n ①）'
+    )
     projectLocation: str | None = Field(None, description='工程地点')
+    projectLocationI18n: dict[str, str] | None = Field(
+        None, description='工程地点五语孪生（refdata-i18n ①）'
+    )
     constructionUnit: str = Field(..., description='施工单位')
+    constructionUnitI18n: dict[str, str] | None = Field(
+        None, description='施工单位五语孪生（refdata-i18n ①）'
+    )
     inspectionSpecialtyCode: str | None = Field(
         None, description='检测专项 code（逻辑引用 M06 检测专项，不强制）'
     )
     buildingUnit: str | None = Field(None, description='建设单位')
+    buildingUnitI18n: dict[str, str] | None = Field(
+        None, description='建设单位五语孪生（refdata-i18n ①）'
+    )
     supervisorUnit: str | None = Field(None, description='监理单位')
+    supervisorUnitI18n: dict[str, str] | None = Field(
+        None, description='监理单位五语孪生（refdata-i18n ①）'
+    )
     inspectionPerson: str | None = Field(None, description='送样人员')
+    inspectionPersonI18n: dict[str, str] | None = Field(
+        None, description='送样人员五语孪生（refdata-i18n ①）'
+    )
     inspectionPhone: str | None = Field(None, description='送样人员电话')
     witnessUnit: str = Field(..., description='见证单位')
+    witnessUnitI18n: dict[str, str] | None = Field(
+        None, description='见证单位五语孪生（refdata-i18n ①）'
+    )
     witness: str = Field(..., description='见证人')
+    witnessI18n: dict[str, str] | None = Field(
+        None, description='见证人五语孪生（refdata-i18n ①）'
+    )
     witnessPhone: str | None = Field(None, description='见证人电话')
     contactPerson: str | None = Field(None, description='联系人')
+    contactPersonI18n: dict[str, str] | None = Field(
+        None, description='联系人五语孪生（refdata-i18n ①）'
+    )
     contactPhone: str | None = Field(None, description='联系电话')
     entrustedDate: str | None = Field(None, description='签订日期')
     status: ContractStatus = Field(..., description='合同状态')
@@ -794,27 +851,76 @@ class SampleReceipt(BaseModel):
     commissionRegisterDate: str | None = Field(None, description='委托登记日期')
     categoryCode: str = Field(..., description='检测类别 code（逻辑引用 M06 报告名称，不强制）')
     projectName: str | None = Field(None, description='工程名称')
+    projectNameI18n: dict[str, str] | None = Field(
+        None,
+        description='五语孪生（refdata-i18n ①数据孪生：键=locale（en/zh-TW/ja/de/es），值=译文；可空=未灌译文回落基列）',
+    )
     clientUnit: str | None = Field(None, description='委托单位')
+    clientUnitI18n: dict[str, str] | None = Field(
+        None, description='clientUnit五语孪生（refdata-i18n ①）'
+    )
     buildingUnit: str | None = Field(None, description='建设单位')
+    buildingUnitI18n: dict[str, str] | None = Field(
+        None, description='buildingUnit五语孪生（refdata-i18n ①）'
+    )
     supervisorUnit: str | None = Field(None, description='监理单位')
+    supervisorUnitI18n: dict[str, str] | None = Field(
+        None, description='supervisorUnit五语孪生（refdata-i18n ①）'
+    )
     constructionUnit: str | None = Field(None, description='施工单位')
+    constructionUnitI18n: dict[str, str] | None = Field(
+        None, description='constructionUnit五语孪生（refdata-i18n ①）'
+    )
     witnessUnit: str | None = Field(None, description='见证单位')
+    witnessUnitI18n: dict[str, str] | None = Field(
+        None, description='witnessUnit五语孪生（refdata-i18n ①）'
+    )
     samplingLocation: str | None = Field(None, description='取样地点')
+    samplingLocationI18n: dict[str, str] | None = Field(
+        None, description='samplingLocation五语孪生（refdata-i18n ①）'
+    )
     witness: str | None = Field(None, description='见证人')
+    witnessI18n: dict[str, str] | None = Field(
+        None, description='witness五语孪生（refdata-i18n ①）'
+    )
     witnessPhone: str | None = Field(None, description='见证人电话')
     inspector: str | None = Field(None, description='取样人')
+    inspectorI18n: dict[str, str] | None = Field(
+        None, description='inspector五语孪生（refdata-i18n ①）'
+    )
     inspectorPhone: str | None = Field(None, description='取样人电话')
     receivedBy: str = Field(..., description='接样人')
+    receivedByI18n: dict[str, str] | None = Field(
+        None, description='receivedBy五语孪生（refdata-i18n ①）'
+    )
     sampleSource: str = Field(..., description='样品来源')
+    sampleSourceI18n: dict[str, str] | None = Field(
+        None, description='sampleSource五语孪生（refdata-i18n ①）'
+    )
     testCategory: str = Field(..., description='检测类别（业务分类文案）')
+    testCategoryI18n: dict[str, str] | None = Field(
+        None, description='testCategory五语孪生（refdata-i18n ①）'
+    )
     testEnvironment: str | None = Field(None, description='检测环境')
+    testEnvironmentI18n: dict[str, str] | None = Field(
+        None, description='testEnvironment五语孪生（refdata-i18n ①）'
+    )
     mainEquipment: str | None = Field(None, description='主要设备')
+    mainEquipmentI18n: dict[str, str] | None = Field(
+        None, description='mainEquipment五语孪生（refdata-i18n ①）'
+    )
     testOperator: str | None = Field(None, description='检测人员')
+    testOperatorI18n: dict[str, str] | None = Field(
+        None, description='testOperator五语孪生（refdata-i18n ①）'
+    )
     testStartDate: str | None = Field(None, description='检测开始日期')
     testEndDate: str | None = Field(None, description='检测结束日期')
     originalRecordNo: str | None = Field(None, description='原始记录编号')
     retestMode: RetestMode | None = Field(None, description='复验方式')
     remark: str | None = Field(None, description='备注')
+    remarkI18n: dict[str, str] | None = Field(
+        None, description='remark五语孪生（refdata-i18n ①）'
+    )
     judgmentBasis: list[str] | None = Field(None, description='判定依据标准 code 数组')
     testingBasis: list[str] | None = Field(None, description='检测依据标准 code 数组')
     testParameters: list[str] | None = Field(None, description='检测参数 code 数组')
@@ -823,12 +929,21 @@ class SampleReceipt(BaseModel):
         ..., description='流程历史（动作流水，append-only）'
     )
     lastSubmittedBy: str | None = Field(None, description='最近一次提交人')
+    lastSubmittedByI18n: dict[str, str] | None = Field(
+        None, description='lastSubmittedBy五语孪生（refdata-i18n ①）'
+    )
     assigneeId: str | None = Field(None, description='检测任务负责人 ID')
     assigneeName: str | None = Field(None, description='检测任务负责人姓名')
+    assigneeNameI18n: dict[str, str] | None = Field(
+        None, description='assigneeName五语孪生（refdata-i18n ①）'
+    )
     plannedTestDate: str | None = Field(None, description='计划检测日期')
     reportCode: str | None = Field(None, description='报告编号')
     reportDate: str | None = Field(None, description='报告日期')
     conclusion: str | None = Field(None, description='报告结论')
+    conclusionI18n: dict[str, str] | None = Field(
+        None, description='conclusion五语孪生（refdata-i18n ①）'
+    )
     result: ReceiptResult | None = Field(None, description='检测结果（通过/不通过/未评定）')
     issuedAt: str | None = Field(None, description='报告签发时间')
     createdAt: str = Field(..., description='创建时间')
