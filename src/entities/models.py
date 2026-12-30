@@ -31,6 +31,16 @@ class Contracts(models.Model):
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
     tenant_id = models.TextField(db_column="tenant_id")
+    client_unit_i18n = models.JSONField(db_column="client_unit_i18n", null=True)
+    project_name_i18n = models.JSONField(db_column="project_name_i18n", null=True)
+    project_location_i18n = models.JSONField(db_column="project_location_i18n", null=True)
+    construction_unit_i18n = models.JSONField(db_column="construction_unit_i18n", null=True)
+    building_unit_i18n = models.JSONField(db_column="building_unit_i18n", null=True)
+    supervisor_unit_i18n = models.JSONField(db_column="supervisor_unit_i18n", null=True)
+    inspection_person_i18n = models.JSONField(db_column="inspection_person_i18n", null=True)
+    witness_unit_i18n = models.JSONField(db_column="witness_unit_i18n", null=True)
+    witness_i18n = models.JSONField(db_column="witness_i18n", null=True)
+    contact_person_i18n = models.JSONField(db_column="contact_person_i18n", null=True)
 
     class Meta:
         managed = False
@@ -45,6 +55,8 @@ class InspectionBrands(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -63,6 +75,8 @@ class InspectionCalculationMethods(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    rounding_rule_i18n = models.JSONField(db_column="rounding_rule_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -77,6 +91,8 @@ class InspectionGrades(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -91,6 +107,8 @@ class InspectionModels(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -105,6 +123,7 @@ class InspectionObjectParameters(models.Model):
     remark = models.TextField(db_column="remark", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -130,6 +149,7 @@ class InspectionObjectStandards(models.Model):
     remark = models.TextField(db_column="remark", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -147,6 +167,8 @@ class InspectionObjects(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    source_project_name_i18n = models.JSONField(db_column="source_project_name_i18n", null=True)
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
 
     class Meta:
         managed = False
@@ -159,9 +181,9 @@ class InspectionParamInterfaceLinks(models.Model):
     inspection_parameter_code = models.TextField(db_column="inspection_parameter_code", primary_key=True)
     param_interface_code = models.TextField(db_column="param_interface_code")
     report_name_code = models.TextField(db_column="report_name_code", null=True)
+    inspection_standard_code = models.TextField(db_column="inspection_standard_code", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
-    inspection_standard_code = models.TextField(db_column="inspection_standard_code", null=True)
 
     class Meta:
         managed = False
@@ -172,10 +194,12 @@ class InspectionParamInterfaces(models.Model):
     code = models.TextField(db_column="code", primary_key=True)
     name = models.TextField(db_column="name", null=True)
     description = models.TextField(db_column="description", null=True)
+    version = models.IntegerField(db_column="version", db_default=1)
     config = models.JSONField(db_column="config", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
-    version = models.IntegerField(db_column="version", db_default=1)
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    description_i18n = models.JSONField(db_column="description_i18n", null=True)
 
     class Meta:
         managed = False
@@ -190,6 +214,8 @@ class InspectionParameters(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    unit_i18n = models.JSONField(db_column="unit_i18n", null=True)
 
     class Meta:
         managed = False
@@ -215,6 +241,8 @@ class InspectionReportNameInterfaces(models.Model):
     config = models.JSONField(db_column="config", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    description_i18n = models.JSONField(db_column="description_i18n", null=True)
 
     class Meta:
         managed = False
@@ -240,6 +268,7 @@ class InspectionReportNameStandards(models.Model):
     remark = models.TextField(db_column="remark", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -256,6 +285,10 @@ class InspectionReportNames(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    full_name_i18n = models.JSONField(db_column="full_name_i18n", null=True)
+    summary_name_i18n = models.JSONField(db_column="summary_name_i18n", null=True)
+    description_i18n = models.JSONField(db_column="description_i18n", null=True)
 
     class Meta:
         managed = False
@@ -271,6 +304,7 @@ class InspectionSpecialties(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
 
     class Meta:
         managed = False
@@ -297,6 +331,8 @@ class InspectionSpecs(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -324,6 +360,7 @@ class InspectionStandards(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    name_i18n = models.JSONField(db_column="name_i18n", null=True)
 
     class Meta:
         managed = False
@@ -356,6 +393,9 @@ class InspectionTechnicalRequirements(models.Model):
     sort_order = models.IntegerField(db_column="sort_order", db_default=0)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
+    unit_i18n = models.JSONField(db_column="unit_i18n", null=True)
+    clause_i18n = models.JSONField(db_column="clause_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
 
     class Meta:
         managed = False
@@ -390,6 +430,7 @@ class SampleReceipts(models.Model):
     test_start_date = models.TextField(db_column="test_start_date", null=True)
     test_end_date = models.TextField(db_column="test_end_date", null=True)
     original_record_no = models.TextField(db_column="original_record_no", null=True)
+    retest_mode = models.TextField(db_column="retest_mode", db_default='none')
     remark = models.TextField(db_column="remark", null=True)
     judgment_basis = models.JSONField(db_column="judgment_basis", null=True)
     testing_basis = models.JSONField(db_column="testing_basis", null=True)
@@ -409,7 +450,25 @@ class SampleReceipts(models.Model):
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
     tenant_id = models.TextField(db_column="tenant_id")
-    retest_mode = models.TextField(db_column="retest_mode", db_default='none')
+    project_name_i18n = models.JSONField(db_column="project_name_i18n", null=True)
+    client_unit_i18n = models.JSONField(db_column="client_unit_i18n", null=True)
+    building_unit_i18n = models.JSONField(db_column="building_unit_i18n", null=True)
+    supervisor_unit_i18n = models.JSONField(db_column="supervisor_unit_i18n", null=True)
+    construction_unit_i18n = models.JSONField(db_column="construction_unit_i18n", null=True)
+    witness_unit_i18n = models.JSONField(db_column="witness_unit_i18n", null=True)
+    sampling_location_i18n = models.JSONField(db_column="sampling_location_i18n", null=True)
+    witness_i18n = models.JSONField(db_column="witness_i18n", null=True)
+    inspector_i18n = models.JSONField(db_column="inspector_i18n", null=True)
+    received_by_i18n = models.JSONField(db_column="received_by_i18n", null=True)
+    sample_source_i18n = models.JSONField(db_column="sample_source_i18n", null=True)
+    test_category_i18n = models.JSONField(db_column="test_category_i18n", null=True)
+    test_environment_i18n = models.JSONField(db_column="test_environment_i18n", null=True)
+    main_equipment_i18n = models.JSONField(db_column="main_equipment_i18n", null=True)
+    test_operator_i18n = models.JSONField(db_column="test_operator_i18n", null=True)
+    remark_i18n = models.JSONField(db_column="remark_i18n", null=True)
+    last_submitted_by_i18n = models.JSONField(db_column="last_submitted_by_i18n", null=True)
+    assignee_name_i18n = models.JSONField(db_column="assignee_name_i18n", null=True)
+    conclusion_i18n = models.JSONField(db_column="conclusion_i18n", null=True)
 
     class Meta:
         managed = False
@@ -438,6 +497,13 @@ class Samples(models.Model):
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
     tenant_id = models.TextField(db_column="tenant_id")
+    sample_name_i18n = models.JSONField(db_column="sample_name_i18n", null=True)
+    specification_i18n = models.JSONField(db_column="specification_i18n", null=True)
+    manufacturer_i18n = models.JSONField(db_column="manufacturer_i18n", null=True)
+    structural_part_i18n = models.JSONField(db_column="structural_part_i18n", null=True)
+    represent_quantity_i18n = models.JSONField(db_column="represent_quantity_i18n", null=True)
+    sample_quantity_i18n = models.JSONField(db_column="sample_quantity_i18n", null=True)
+    supply_unit_i18n = models.JSONField(db_column="supply_unit_i18n", null=True)
 
     class Meta:
         managed = False
@@ -449,13 +515,14 @@ class TestRecords(models.Model):
     sample_id = models.TextField(db_column="sample_id")
     parameter_code = models.TextField(db_column="parameter_code")
     standard_code = models.TextField(db_column="standard_code", null=True)
+    ext = models.JSONField(db_column="ext", db_default=dict)
     requirement = models.TextField(db_column="requirement")
     result = models.TextField(db_column="result")
     verdict = models.TextField(db_column="verdict", null=True)
     created_at = models.DateTimeField(db_column="created_at", db_default=Now())
     updated_at = models.DateTimeField(db_column="updated_at", db_default=Now())
     tenant_id = models.TextField(db_column="tenant_id")
-    ext = models.JSONField(db_column="ext", db_default=dict)
+    requirement_i18n = models.JSONField(db_column="requirement_i18n", null=True)
 
     class Meta:
         managed = False
