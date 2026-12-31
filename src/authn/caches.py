@@ -19,17 +19,37 @@ _TTL = datetime.timedelta(minutes=30)
 LAB_APP_CODE = "lab-management"
 LAB_APP_CODE_EN = "lab-management-en"
 
+# B 案五语补全（2026-12-31，alice-ja 空菜单实付）：saas per-locale 孪生键全集。
+# 新语言进家族须三处同批：saas client 注册、本清单、app_code_for_locale。
+PER_LOCALE_APP_CODES = [
+    "lab-management-tw",
+    LAB_APP_CODE_EN,
+    "lab-management-ja",
+    "lab-management-de",
+    "lab-management-es",
+]
+
 # group 类型节点缺省 icon（SaasMenuMapper 常量镜像）
 DEFAULT_GROUP_ICON = "resource"
 DEFAULT_PAGE_ICON = "file"
 
 
 def app_code_for_locale(locale: str | None) -> str:
-    """Accept-Language 解析出的 locale → 快照键：en / en- 前缀（大小写不敏感）→
-    en 孪生键；其余含 null/空串/乱值 → base 键。正典逐字镜像。"""
+    """Accept-Language 解析出的 locale → 快照键（正典=lab-nextjs menu-snapshot.ts）。
+    五语补全（2026-12-31，alice-ja 空菜单实付）：saas per-locale client 六语齐全，
+    原映射只接了 en 腿 → ja/tw/de/es 用户全空菜单。en/ja/de/es 族（含子标签，
+    大小写不敏感）→ 对应 per-locale 孪生键；zh 族拆分 zh-TW → -tw，zh/zh-CN（默认）
+    → LAB_APP_CODE；其余含 null/空串/乱值 → base 键。入参吃全标签（"zh-TW"/"ja-JP"），
+    调用方勿再截首主子标签。"""
     norm = (locale or "").strip().lower()
-    if norm == "en" or norm.startswith("en-"):
-        return LAB_APP_CODE_EN
+    if not norm:
+        return LAB_APP_CODE
+    # zh 族拆分在前：zh-TW → -tw；zh/zh-CN/zh-HK 等其余 → base。
+    if norm == "zh-tw" or norm.startswith("zh-tw-"):
+        return "lab-management-tw"
+    for key in ("en", "ja", "de", "es"):
+        if norm == key or norm.startswith(key + "-"):
+            return f"lab-management-{key}"
     return LAB_APP_CODE
 
 

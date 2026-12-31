@@ -376,10 +376,29 @@ def test_app_code_for_locale_maps_en_family_to_en_twin_key() -> None:
     assert app_code_for_locale("en-US") == LAB_APP_CODE_EN
     assert app_code_for_locale("EN-GB") == LAB_APP_CODE_EN
     assert app_code_for_locale("zh-CN") == LAB_APP_CODE
-    assert app_code_for_locale("ja") == LAB_APP_CODE
     assert app_code_for_locale("garbage") == LAB_APP_CODE
     assert app_code_for_locale(None) == LAB_APP_CODE
     assert app_code_for_locale("") == LAB_APP_CODE
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_app_code_for_locale_five_locale_families_map_to_twin_keys() -> None:
+    # 五语补全（2026-12-31，alice-ja 空菜单实付）：ja/de/es 族 → 对应 per-locale 孪生键
+    assert app_code_for_locale("ja") == "lab-management-ja"
+    assert app_code_for_locale("ja-JP") == "lab-management-ja"
+    assert app_code_for_locale("JA") == "lab-management-ja"
+    assert app_code_for_locale("de") == "lab-management-de"
+    assert app_code_for_locale("de-DE") == "lab-management-de"
+    assert app_code_for_locale("es") == "lab-management-es"
+    assert app_code_for_locale("es-ES") == "lab-management-es"
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_app_code_for_locale_zh_tw_family_maps_to_tw_twin_key() -> None:
+    # zh 族拆分：zh-TW → tw 孪生键（AL 头全标签透传后 zh 不再吃掉 -TW 后缀）
+    assert app_code_for_locale("zh-TW") == "lab-management-tw"
+    assert app_code_for_locale("zh-tw") == "lab-management-tw"
+    assert app_code_for_locale("zh-tw-Hant") == "lab-management-tw"
 
 
 @pytest.mark.fn("M01.F04.I01")
@@ -446,6 +465,77 @@ def test_menus_saas_en_key_missing_returns_empty_en_tree_as_hit(
     )
     assert resp.status_code == 200
     assert resp.json() == []
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_menus_accept_language_full_label_passthrough_tw_and_ja(
+    client: APIClient, reg: Any
+) -> None:
+    # AL 头首段全标签透传（2026-12-31）：zh-TW 不能被截成 zh、ja-JP 不能截成 ja——
+    # 截首主子标签则 tw/ja 键永远选不中（实付指纹）。六键落存后 tw/ja 命中 saas 缺键
+    # 空树返 200 []，截断则落 base 非空树——形状可辨
+    login(client)
+    token = reg.jwt.issue("USER-A", None)
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="zh-TW,zh;q=0.9",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 200
+    assert resp.json() == []  # tw 键选中（空树 hit），非 base 非空树
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="ja-JP,ja;q=0.9",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 200
+    assert resp.json() == []  # ja 键选中
+    # 对照：zh 头仍命中 base 非空树
+    resp = client.get(
+        "/api/auth/menus",
+        HTTP_ACCEPT_LANGUAGE="zh-CN,zh;q=0.9",
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+    )
+    assert resp.status_code == 200
+    assert [n["id"] for n in resp.json()] == ["m2", "m1"]
+
+
+@pytest.mark.fn("M01.F04.I01")
+def test_cache_menus_fills_six_app_code_keys_ja_readable_others_empty(
+    client: APIClient, reg: Any
+) -> None:
+    # 五语补全（2026-12-31，alice-ja 空菜单实付）：_cache_menus 六键落存（base+五孪生）；
+    # saas 只回 -ja → -ja 可读，其余键如实存空树（键缺失才是 miss，不跨键 fallback）
+
+    class JaOnlySaasMe(FakeSaasMe):
+        def list_my_menus_map(self, _access_token: str) -> dict[str, list[SaasMenuNode]]:
+            return {
+                "lab-management-ja": [
+                    SaasMenuNode(
+                        id="j0", code="dash-ja", title="ダッシュボード", type="page", sortOrder=1
+                    )
+                ]
+            }
+
+    reg.saas_me = JaOnlySaasMe()
+    login(client)
+    snapshot = reg.menu_cache.get("USER-A")
+    assert snapshot is not None
+    assert set(snapshot.keys()) == {
+        LAB_APP_CODE,
+        "lab-management-tw",
+        LAB_APP_CODE_EN,
+        "lab-management-ja",
+        "lab-management-de",
+        "lab-management-es",
+    }
+    assert [n["label"] for n in snapshot["lab-management-ja"]] == ["ダッシュボード"]
+    # saas 缺的键如实存空树
+    assert snapshot[LAB_APP_CODE] == []
+    assert snapshot["lab-management-tw"] == []
+    assert snapshot[LAB_APP_CODE_EN] == []
+    assert snapshot["lab-management-de"] == []
+    assert snapshot["lab-management-es"] == []
 
 
 @pytest.mark.fn("M01.F04.I02")

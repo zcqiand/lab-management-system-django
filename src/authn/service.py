@@ -15,7 +15,7 @@ from django.http import HttpRequest
 
 from authn.caches import (
     LAB_APP_CODE,
-    LAB_APP_CODE_EN,
+    PER_LOCALE_APP_CODES,
     app_code_for_locale,
     map_saas_menus,
 )
@@ -76,12 +76,12 @@ def _first_non_empty(*values: str | None) -> str:
 
 
 def _menus_app_code_from(header: str | None) -> str:
-    """Accept-Language 首主子标签解析 → 快照键（正典=lab-nextjs menus route）：
-    逗号切首段 → 分号截 → trim → 按 - 截主子标签 → appCodeForLocale。"""
+    """Accept-Language 首段解析 → 快照键（正典=lab-nextjs menus route）：逗号切首段
+    → 分号截 → trim → **全标签**透传 appCodeForLocale——zh-TW 不能被截成 zh
+    （截首主子标签则 tw 键永远选不中，2026-12-31 实付指纹）；无头/乱值回退 base 键。"""
     if not header:
         return app_code_for_locale(None)
-    head = header.split(",")[0].split(";")[0].strip()
-    return app_code_for_locale(head.split("-")[0])
+    return app_code_for_locale(header.split(",")[0].split(";")[0].strip())
 
 
 def _user_dict(user: CurrentUser) -> dict[str, Any]:
@@ -406,11 +406,13 @@ class AuthService:
             return
         try:
             menu_map = self.reg.saas_me.list_my_menus_map(saas_access_token)
+            # 五语补全（2026-12-31）：双键扩六键（base + 五 per-locale 孪生）；
+            # saas 缺的键如实存空树（不跨键 fallback，键缺失才是 miss）
             self.reg.menu_cache.put(
                 user_id,
                 {
-                    LAB_APP_CODE: map_saas_menus(menu_map.get(LAB_APP_CODE) or []),
-                    LAB_APP_CODE_EN: map_saas_menus(menu_map.get(LAB_APP_CODE_EN) or []),
+                    key: map_saas_menus(menu_map.get(key) or [])
+                    for key in [LAB_APP_CODE, *PER_LOCALE_APP_CODES]
                 },
             )
         except (InvalidGrantError, UnauthorizedClientError, SaasUpstreamError) as exc:
