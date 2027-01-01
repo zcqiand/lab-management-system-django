@@ -3,6 +3,11 @@
 格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [Unreleased]
+
+- **shared 5.147 分页 @doc 校准镜像（2027-01-01，shared 0888649）**：gen-shared regen
+  生成物（op/model 描述注释面漂移，纯描述零线格式）；shared 侧通用 `Page<T>` 中性化 +
+  切片域 8 op 语义落定见 shared CHANGELOG 正典条。
+
 - fix(menus): **菜单五语映射补全——ja/tw/de/es 空菜单修复（2026-12-31，alice-ja 空菜单实付）**——saas 侧 2026-12-28 起 per-locale oauth client 六语齐全（`lab-management-tw/en/ja/de/es`），但本仓 B 案镜像只接了 en 腿：`app_code_for_locale` 只映射 en→`lab-management-en` 其余回 base，ja/tw/de/es 用户菜单全空（zh 幸存=base 键、en 幸存=en 腿，与「目前就中文和en可以」吻合）。修复三处（正典=lab-nextjs menu-snapshot.ts 逐字镜像，springboot 7fc4f72 同形状）：①`app_code_for_locale` 吃全标签——zh-tw/zh-tw- 前缀→`-tw`，en/ja/de/es 精确或 `-` 前缀→对应孪生键（大小写不敏感），其余→base；②`_cache_menus` 双键扩六键（base+`PER_LOCALE_APP_CODES`，saas 缺键如实存空树）；③`_menus_app_code_from` 删 `split("-")[0]` 截断——AL 头首段全标签透传（zh-TW 被截成 zh 则 tw 键永远选不中，第二处伤）。TDD：本仓 django 栈不在 phase_paths 映射（写测试不自动入红），走 `phase.py --to red` 工具正门手动入红后 gate L4 取真红（4 失败：映射双测+AL 头透传+六键落存，红证 2026-12-31T21:26:52+0800）→ `--to green` → 实现 → L4 88 passed + 全门 L0-L5 绿。新测 3 例（五语族映射+zh-TW 族、zh-TW/ja 头透传对照 zh 基线、六键落存 ja 可读余五键空树）。兄弟仓同步清单：已收官 springboot 7fc4f72 / aspnetcore 45936b5 / nextjs 81a5c06 / kotlin 50327c3 / go 21171f6 / laravel 05a98f8；余 rails/fastapi 待镜像。
 
 - chore(scaffold-models regen): **entities 生成区回放 `*_i18n` 孪生列（2026-12-30，refdata-i18n ORM 镜像收账）**——shared 迁移孪生列落库后本仓生成区未随波 regen，test_schema_parity 逐列对账红（DB 多 `client_unit_i18n`/`name_i18n`/`remark_i18n` 等 12+ 列）。修法=DB-First 正门 `scripts/scaffold-models.py` regen（生成物禁手改，JSONField null=True 与库一致），零手写。gate L0-L5 全绿。兄弟仓同步清单：django 家族仓（saas-identity-platform-django 无 i18n 列不涉及）。
